@@ -853,42 +853,50 @@ export function InspectorPanel(props: InspectorPanelProps) {
             <button
               type="button"
               className="scg-preset-btn"
-              onClick={() => onApplySimPreset(['co_hiwin'], [])}
+              onClick={() => onApplySimPreset(['co_tg'], [])}
             >
-              <strong>情境 1：上銀（傳動／諧波減速機）斷鏈</strong>
-              <span>波及達明人形機器人與鴻海機器人代工，自動比對同規格替代廠（盟立諧波、直得微型線軌）</span>
+              <strong>情境 1：台玻（Low-Dk2 玻纖布）關鍵缺料斷鏈</strong>
+              <span>最上游電子級玻纖布停擺 → 連環波及台光電／台燿／聯茂 CCL → 金像電 → 緯創 → 全台 AI 機櫃與智邦 800G</span>
             </button>
             <button
               type="button"
               className="scg-preset-btn"
-              onClick={() => onApplySimPreset(['co_hiwin_mikro'], [])}
+              onClick={() => onApplySimPreset(['co_unimicron'], [])}
             >
-              <strong>情境 2：大銀微系統（無框伺服驅動）產能異常</strong>
-              <span>追蹤機器人關節驅動斷鏈，自動檢出同規格 48V 替代廠（台達電關節伺服模組）</span>
+              <strong>情境 2：欣興（AI GPU ABF 載板）產能中斷</strong>
+              <span>衝擊 NVIDIA Blackwell B200 封裝供貨，自動比對既有二供（景碩）與同規格替代廠（南電）</span>
+            </button>
+            <button
+              type="button"
+              className="scg-preset-btn"
+              onClick={() => onApplySimPreset(['co_fortune'], [])}
+            >
+              <strong>情境 3：華城（500kV AI 資料中心變壓器）交期延遲</strong>
+              <span>重電電力基建瓶頸波及中華電信主權 AI IDC 建置，自動檢出同規格替代廠（士電）</span>
+            </button>
+            <button
+              type="button"
+              className="scg-preset-btn"
+              onClick={() => onApplySimPreset(['co_hiwin'], [])}
+            >
+              <strong>情境 4：上銀（機器人傳動／諧波減速機）斷鏈</strong>
+              <span>波及達明人形機器人與鴻海機器人代工，自動比對盟立諧波與直得微型線軌替代方案</span>
             </button>
             <button
               type="button"
               className="scg-preset-btn"
               onClick={() => onApplySimPreset(['co_wistron'], [])}
             >
-              <strong>情境 3：緯創 B200 Compute Board (L6) 中斷</strong>
-              <span>檢視中游運算板樞紐如何同時衝擊鴻海、技嘉、緯穎、英業達四大 OEM/ODM 整機櫃交付</span>
-            </button>
-            <button
-              type="button"
-              className="scg-preset-btn"
-              onClick={() => onApplySimPreset(['co_emct'], [])}
-            >
-              <strong>情境 4：台光電停工／財務斷鏈</strong>
-              <span>跨 AI 伺服器＋網通交換器雙重波及，自動比對 M8 備援（聯茂）與同規格廠（台燿）</span>
+              <strong>情境 5：緯創 B200 Compute Board (L6) 中斷</strong>
+              <span>檢視中游運算板樞紐如何同時衝擊鴻海、技嘉、緯穎、英業達、華碩五大系統廠</span>
             </button>
             <button
               type="button"
               className="scg-preset-btn"
               onClick={() => onApplySimPreset([], ['pg_tsmc_cowos_l'])}
             >
-              <strong>情境 5：台積電 CoWoS-L 獨供瓶頸斷鏈</strong>
-              <span>檢視單點致命瓶頸如何一路傳導至 NVIDIA B200 → 緯創 → 鴻海／技嘉／廣達整機櫃</span>
+              <strong>情境 6：台積電 CoWoS-L 獨供瓶頸斷鏈</strong>
+              <span>單點致命瓶頸一路傳導至 NVIDIA B200／世芯 ASIC → AI 整機櫃 → 電信 IDC 與航空貨運</span>
             </button>
           </div>
         </section>
@@ -1141,7 +1149,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
             <li><strong>拖曳拉線建關聯</strong>：展開兩家公司後，從上游產品世代右側圓點拉線至下游產品世代左側圓點，即可新增供給連線。</li>
           </ul>
           <div className="scg-quick-start-box">
-            <span className="scg-meta-label">快速導覽範例：</span>
+            <span className="scg-meta-label">快速導覽範例（13 大產業全收錄）：</span>
             <button
               type="button"
               className="scg-btn scg-btn-secondary scg-btn-sm"
@@ -1155,14 +1163,25 @@ export function InspectorPanel(props: InspectorPanelProps) {
             </button>
             <button
               type="button"
+              className="scg-btn scg-btn-secondary scg-btn-sm"
+              onClick={() => {
+                onSelect({ type: 'generation', id: 'pg_yulon_n7' });
+                onRunTier('generation', 'pg_yulon_n7');
+              }}
+            >
+              <Crosshair size={13} />
+              檢視「裕隆電動車」跨 7 產業動態 Tier
+            </button>
+            <button
+              type="button"
               className="scg-btn scg-btn-danger-outline scg-btn-sm"
               onClick={() => {
-                onApplySimPreset(['co_emct'], []);
+                onApplySimPreset(['co_tg'], []);
                 onTabChange('simulator');
               }}
             >
               <Flame size={13} />
-              模擬「台光電」跨產業斷鏈影響
+              模擬「台玻 Low-Dk2」跨產業斷鏈影響
             </button>
           </div>
         </div>

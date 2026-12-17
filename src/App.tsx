@@ -113,8 +113,11 @@ function SupplyChainWorkbench() {
       const ds = await api.getGraph();
       setDataset(ds);
       if (!initializedRef.current) {
-        // Default view: expand all top & sub industries so all companies are cleanly visible
-        const initialExpanded = new Set<string>(ds.industries.map((i) => `ind:${i.id}`));
+        // For large multi-industry maps (>40 companies), start in macro top-level industry overview
+        const initialExpanded =
+          ds.companies.length > 40
+            ? new Set<string>()
+            : new Set<string>(ds.industries.map((i) => `ind:${i.id}`));
         setExpandedIds(initialExpanded);
         initializedRef.current = true;
         setTimeout(() => fitView({ padding: 0.12, duration: 350 }), 120);
@@ -260,6 +263,37 @@ function SupplyChainWorkbench() {
     [ensureCompanyExpanded],
   );
 
+  const handleFilterIndustryChange = useCallback(
+    (indId: string) => {
+      setFilterIndustryId(indId);
+      if (!indId) {
+        if (dataset.companies.length > 40) {
+          setExpandedIds(new Set());
+        }
+      } else {
+        const indById = new Map(dataset.industries.map((i) => [i.id, i]));
+        const target = indById.get(indId);
+        const next = new Set<string>();
+        if (target) {
+          if (target.parent_industry_id) {
+            next.add(`ind:${target.parent_industry_id}`);
+            next.add(`ind:${target.id}`);
+          } else {
+            next.add(`ind:${target.id}`);
+            for (const child of dataset.industries) {
+              if (child.parent_industry_id === target.id) {
+                next.add(`ind:${child.id}`);
+              }
+            }
+          }
+        }
+        setExpandedIds(next);
+      }
+      setTimeout(() => fitView({ padding: 0.12, duration: 320 }), 90);
+    },
+    [dataset, fitView],
+  );
+
   const handleApplySimPreset = useCallback(
     (companyIds: string[], genIds: string[]) => {
       setTierResult(null);
@@ -276,8 +310,9 @@ function SupplyChainWorkbench() {
         })
         .filter((x): x is string => Boolean(x));
       ensureCompanyExpanded([...companyIds, ...genCompIds]);
+      setTimeout(() => fitView({ padding: 0.12, duration: 350 }), 110);
     },
-    [dataset, ensureCompanyExpanded],
+    [dataset, ensureCompanyExpanded, fitView],
   );
 
   const handleClearSimulation = useCallback(() => {
@@ -601,14 +636,27 @@ function SupplyChainWorkbench() {
             className="scg-select-compact"
             aria-label="篩選關聯產業"
             value={filterIndustryId}
-            onChange={(e) => setFilterIndustryId(e.target.value)}
+            onChange={(e) => handleFilterIndustryChange(e.target.value)}
           >
-            <option value="">全部產業 ({dataset.industries.length})</option>
-            {dataset.industries.map((ind) => (
-              <option key={ind.id} value={ind.id}>
-                {ind.parent_industry_id ? `↳ ${ind.name}` : ind.name}
-              </option>
-            ))}
+            <option value="">
+              全部產業 ({dataset.industries.filter((i) => !i.parent_industry_id).length} 大類 / {dataset.companies.length} 家)
+            </option>
+            {dataset.industries
+              .filter((i) => !i.parent_industry_id)
+              .sort((a, b) => a.sort_order - b.sort_order)
+              .flatMap((top) => [
+                <option key={top.id} value={top.id}>
+                  {top.name}
+                </option>,
+                ...dataset.industries
+                  .filter((s) => s.parent_industry_id === top.id)
+                  .sort((a, b) => a.sort_order - b.sort_order)
+                  .map((sub) => (
+                    <option key={sub.id} value={sub.id}>
+                      ↳ {sub.name}
+                    </option>
+                  )),
+              ])}
           </select>
 
           <div className="scg-depth-group" role="group" aria-label="展開層級預設">
