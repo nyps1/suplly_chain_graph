@@ -15,6 +15,14 @@ import type {
 } from '../utils/layoutEngine';
 import { formatTierBadge, HEALTH_LABELS, LIFECYCLE_LABELS, SEVERITY_LABELS } from '../utils/labels';
 
+function focusRelationClass(rel: IndustryNodeData['focusRelation']): string {
+  if (rel === 'upstream') return 'is-neighbor-up';
+  if (rel === 'downstream') return 'is-neighbor-down';
+  if (rel === 'both') return 'is-neighbor-both';
+  if (rel === 'self') return 'is-focused';
+  return '';
+}
+
 export function IndustryNode({ id, data }: NodeProps) {
   const d = data as IndustryNodeData;
   const ind = d.industry;
@@ -26,8 +34,12 @@ export function IndustryNode({ id, data }: NodeProps) {
         d.isTopLevel ? 'scg-ind-top' : 'scg-ind-sub',
         d.isExpanded ? 'is-expanded' : 'is-collapsed',
         d.dimmed ? 'is-dimmed' : '',
+        d.softDimmed ? 'is-soft-dimmed' : '',
         d.isSelected ? 'is-selected' : '',
-      ].join(' ')}
+        focusRelationClass(d.focusRelation),
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={{ '--ind-color': ind.color } as React.CSSProperties}
     >
       <Handle
@@ -104,8 +116,12 @@ export function CompanyNode({ id, data }: NodeProps) {
         d.isExpanded ? 'is-expanded' : 'is-collapsed',
         healthClass,
         d.dimmed ? 'is-dimmed' : '',
+        d.softDimmed ? 'is-soft-dimmed' : '',
         d.isSelected ? 'is-selected' : '',
-      ].join(' ')}
+        focusRelationClass(d.focusRelation),
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={{ '--ind-color': d.primaryIndustryColor } as React.CSSProperties}
     >
       <Handle
@@ -228,8 +244,12 @@ export function ProductGenNode({ data }: NodeProps) {
         'scg-gen-node',
         stateClass,
         d.dimmed ? 'is-dimmed' : '',
+        d.softDimmed ? 'is-soft-dimmed' : '',
         d.isSelected ? 'is-selected' : '',
-      ].join(' ')}
+        focusRelationClass(d.focusRelation),
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <Handle
         type="target"
