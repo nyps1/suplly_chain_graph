@@ -1,0 +1,162 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// 1. Collection `catalog_datasets` (ID: dataset slug, e.g. `taiwan_13_industries`)
+//    -> Server-managed public baseline supply chain catalog persisted via Admin SDK.
+//    -> Fields: version (string), industries (list), component_categories (list),
+//       companies (list), product_lines (list), product_generations (list),
+//       supply_edges (list), updatedAt (string).
+// 2. Collection `workspaces` (ID: `{userId}` matching Firebase Auth UID)
+//    -> Owner-scoped personal supply chain workspace mutated via verified server API
+//       (Admin SDK) and observed in real time by the owner via Web SDK.
+//    -> Fields: ownerId (string, required, immutable), ownerEmail (string), version (string),
+//       industries (list), component_categories (list), companies (list),
+//       product_lines (list), product_generations (list), supply_edges (list),
+//       createdAt (string, immutable), updatedAt (string).
+// 3. Collection `saved_analyses` (ID: generated bookmark ID)
+//    -> Owner-scoped saved disruption scenarios and dynamic tier bookmarks created and
+//       deleted directly by the signed-in owner via Web SDK.
+//    -> Fields:
+//       - ownerId: string (required, immutable, 1..128 chars, == request.auth.uid)
+//       - title: string (required, 1..120 chars)
+//       - kind: string (required, 'disruption' or 'tier')
+//       - targetType: string (required, '', 'company', or 'generation')
+//       - targetId: string (required, 0..100 chars; >=1 for tier, '' for disruption)
+//       - companyIds: list<string> (required, size <= 30, joined <= 3000 chars; empty for tier)
+//       - genIds: list<string> (required, size <= 30, joined <= 3000 chars; empty for tier)
+//       - filterIndustryId: string (required, 0..100 chars)
+//       - notes: string (required, 0..500 chars)
+//       - createdAt: string (required, immutable, ISO 8601 UTC timestamp, 20..30 chars)
+//       - updatedAt: string (required, ISO 8601 UTC timestamp, 20..30 chars)
+//
+// Access Matrix:
+// - `catalog_datasets/{datasetId}`:
+//     get/list/create/update/delete: server-only (Admin SDK); client denied.
+// - `workspaces/{workspaceId}`:
+//     get: owner only (`request.auth.uid == workspaceId && (resource == null || resource.data.get('ownerId', '') == request.auth.uid)`);
+//     list/create/update/delete: server-only (Admin SDK); client denied.
+// - `saved_analyses/{analysisId}`:
+//     get/list: owner only (`resource.data.ownerId == request.auth.uid`);
+//     create: signed-in owner (`request.resource.data.ownerId == request.auth.uid`) + schema valid;
+//     update: owner only + schema valid + mutable fields only (`ownerId`, `createdAt` immutable);
+//     delete: owner only (`resource.data.get('ownerId', '') == request.auth.uid`).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidIsoTimestamp(val) {
+      return val is string
+        && val.size() >= 20
+        && val.size() <= 30
+        && val.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}([.]\\d{1,3})?Z$');
+    }
+
+    function isValidStringIdList(items) {
+      return items is list
+        && items.size() <= 30
+        && (items.size() == 0 || items.join(',').size() <= 3000);
+    }
+
+    function isValidSavedAnalysis(data) {
+      return hasRequiredFields(data, [
+          'ownerId',
+          'title',
+          'kind',
+          'targetType',
+          'targetId',
+          'companyIds',
+          'genIds',
+          'filterIndustryId',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId',
+          'title',
+          'kind',
+          'targetType',
+          'targetId',
+          'companyIds',
+          'genIds',
+          'filterIndustryId',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.kind is string && data.kind in ['disruption', 'tier']
+        && data.targetType is string && data.targetType in ['', 'company', 'generation']
+        && data.targetId is string && data.targetId.size() <= 100
+        && isValidStringIdList(data.companyIds)
+        && isValidStringIdList(data.genIds)
+        && data.filterIndustryId is string && data.filterIndustryId.size() <= 100
+        && data.notes is string && data.notes.size() <= 500
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt)
+        && (
+          (data.kind == 'tier'
+            && data.targetType in ['company', 'generation']
+            && data.targetId.size() >= 1
+            && data.companyIds.size() == 0
+            && data.genIds.size() == 0)
+          || (data.kind == 'disruption'
+            && data.targetType == ''
+            && data.targetId == ''
+            && (data.companyIds.size() > 0 || data.genIds.size() > 0))
+        );
+    }
+
+    // Server-managed public baseline catalog (read via Express API using Admin SDK)
+    match /catalog_datasets/{datasetId} {
+      allow read, write: if false;
+    }
+
+    // Owner-scoped real-time workspace (mutated via verified server API; read live by owner only)
+    match /workspaces/{workspaceId} {
+      allow get: if isOwner(workspaceId)
+        && (resource == null || resource.data.get('ownerId', '') == request.auth.uid);
+      allow list, create, update, delete: if false;
+    }
+
+    // Owner-scoped saved disruption & tier analysis bookmarks (direct Web SDK CRUD)
+    match /saved_analyses/{analysisId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidSavedAnalysis(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.get('ownerId', '') == request.auth.uid
+        && isValidSavedAnalysis(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      allow delete: if isAuthenticated()
+        && resource.data.get('ownerId', '') == request.auth.uid;
+    }
+
+    // Default deny all other collections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

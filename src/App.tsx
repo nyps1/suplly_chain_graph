@@ -9,16 +9,21 @@ import {
   type NodeMouseHandler,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import type { User } from 'firebase/auth';
 import {
+  Bookmark,
   Building2,
   Crosshair,
   Database,
+  ExternalLink,
   FileSpreadsheet,
   Flame,
   FolderTree,
   GitBranch,
   Layers,
   Link2,
+  LogIn,
+  LogOut,
   Maximize2,
   PanelRightOpen,
   Plus,
@@ -38,6 +43,7 @@ import type {
   Industry,
   ProductGeneration,
   ProductLine,
+  SavedAnalysis,
   SupplyEdge,
   TierResult,
 } from '../shared/types';
@@ -47,6 +53,17 @@ import { EditorModals, type EditorModalState } from './components/EditorModals';
 import { customNodeTypes } from './components/GraphNodes';
 import { InspectorPanel, type SelectionTarget } from './components/InspectorPanel';
 import { SchemaModal } from './components/SchemaModal';
+import {
+  auth,
+  deleteAnalysisBookmark,
+  getStandaloneBrowserUrl,
+  saveAnalysisBookmark,
+  signInWithGoogle,
+  signOutUser,
+  subscribeAuthState,
+  subscribeSavedAnalyses,
+  subscribeUserWorkspace,
+} from './lib/firebase';
 import {
   buildNestedGraphElements,
   type AggregatedEdgeData,
@@ -63,12 +80,32 @@ const EMPTY_DATASET: FullGraphDataset = {
   supply_edges: [],
 };
 
+function useIsCompactViewport(): boolean {
+  const [compact, setCompact] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 900 : false,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 899px)');
+    const onChange = () => setCompact(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return compact;
+}
+
 function SupplyChainWorkbench() {
   const { fitView } = useReactFlow();
+  const isCompact = useIsCompactViewport();
 
   const [dataset, setDataset] = useState<FullGraphDataset>(EMPTY_DATASET);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  // Firebase Auth & cross-device sync state
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authBanner, setAuthBanner] = useState<{ message: string; standaloneUrl?: string } | null>(null);
+  const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysis[]>([]);
 
   // Canvas expand/collapse state
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
@@ -79,9 +116,11 @@ function SupplyChainWorkbench() {
   const [filterIndustryId, setFilterIndustryId] = useState('');
   const [showHistoricalEdges, setShowHistoricalEdges] = useState(false);
 
-  // Selection & Inspector
+  // Selection & Inspector (mobile defaults closed so the full canvas is visible immediately)
   const [selection, setSelection] = useState<SelectionTarget>(null);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 900 : true,
+  );
   const [inspectorTab, setInspectorTab] = useState<'detail' | 'simulator'>('detail');
 
   // Analysis states: Dynamic Tier, Generation Diff, Disruption Simulator
@@ -113,7 +152,6 @@ function SupplyChainWorkbench() {
       const ds = await api.getGraph();
       setDataset(ds);
       if (!initializedRef.current) {
-        // For large multi-industry maps (>40 companies), start in macro top-level industry overview
         const initialExpanded =
           ds.companies.length > 40
             ? new Set<string>()
@@ -123,15 +161,91 @@ function SupplyChainWorkbench() {
         setTimeout(() => fitView({ padding: 0.12, duration: 350 }), 120);
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '無法讀取資料庫', 'err');
+      showToast(err instanceof Error ? err.message : '無法讀取供應鏈資料', 'err');
     } finally {
       setLoading(false);
     }
   }, [fitView, showToast]);
 
+  // Auth lifecycle: attach real-time Firestore workspace + saved bookmarks ONLY when signed in
   useEffect(() => {
-    loadGraph();
+    let unsubWorkspace: (() => void) | null = null;
+    let unsubBookmarks: (() => void) | null = null;
+    let authSeq = 0;
+
+    const unsubAuth = subscribeAuthState((user) => {
+      authSeq += 1;
+      const mySeq = authSeq;
+      unsubWorkspace?.();
+      unsubWorkspace = null;
+      unsubBookmarks?.();
+      unsubBookmarks = null;
+
+      setCurrentUser(user);
+      if (user) {
+        setAuthBanner(null);
+        // Load/initialize user's cloud workspace via authenticated API first, then subscribe live
+        void loadGraph().then(() => {
+          if (mySeq !== authSeq) return;
+          unsubWorkspace = subscribeUserWorkspace(
+            user.uid,
+            (liveDs) => setDataset(liveDs),
+            () => {
+              // Permission or offline errors are surfaced cleanly via structured logging in firebase.ts
+            },
+          );
+        });
+        unsubBookmarks = subscribeSavedAnalyses(
+          user.uid,
+          (items) => setSavedAnalyses(items),
+          () => {
+            // Structured error already logged by handleFirestoreError
+          },
+        );
+      } else {
+        setSavedAnalyses([]);
+        void loadGraph();
+      }
+    });
+
+    return () => {
+      authSeq += 1;
+      unsubAuth();
+      unsubWorkspace?.();
+      unsubBookmarks?.();
+    };
   }, [loadGraph]);
+
+  // Deferred Google Sign-In helper for mutations and bookmarks
+  const ensureSignedIn = useCallback(async (): Promise<User | null> => {
+    if (auth.currentUser) return auth.currentUser;
+    const outcome = await signInWithGoogle();
+    if (outcome.user) {
+      setAuthBanner(null);
+      showToast(`已登入 ${outcome.user.displayName || outcome.user.email}，變更將自動跨裝置同步`);
+      return outcome.user;
+    }
+    if (outcome.needsExternalBrowser) {
+      setAuthBanner({
+        message:
+          outcome.errorMessage ||
+          '請在獨立瀏覽器視窗開啟本頁以完成 Google 登入。',
+        standaloneUrl: outcome.standaloneUrl || getStandaloneBrowserUrl(),
+      });
+    } else if (outcome.errorMessage) {
+      showToast(outcome.errorMessage, 'err');
+    }
+    return null;
+  }, [showToast]);
+
+  const handleSignInClick = useCallback(async () => {
+    await ensureSignedIn();
+  }, [ensureSignedIn]);
+
+  const handleSignOutClick = useCallback(async () => {
+    await signOutUser();
+    showToast('已登出帳號，目前顯示預設研究圖譜');
+  }, [showToast]);
 
   // Re-run disruption simulation whenever simulation targets or dataset change
   useEffect(() => {
@@ -186,6 +300,31 @@ function SupplyChainWorkbench() {
     });
   }, []);
 
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      setSearchQuery(value);
+      const q = value.trim().toLowerCase();
+      if (q.length >= 2) {
+        const indById = new Map(dataset.industries.map((i) => [i.id, i]));
+        const matches = dataset.companies.filter(
+          (c) => c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q),
+        );
+        if (matches.length > 0 && matches.length <= 12) {
+          setExpandedIds((prev) => {
+            const next = new Set(prev);
+            for (const c of matches) {
+              const ind = indById.get(c.primary_industry_id);
+              if (ind?.parent_industry_id) next.add(`ind:${ind.parent_industry_id}`);
+              next.add(`ind:${c.primary_industry_id}`);
+            }
+            return next;
+          });
+        }
+      }
+    },
+    [dataset],
+  );
+
   const setDepthPreset = useCallback(
     (level: 'industries' | 'companies' | 'generations') => {
       if (level === 'industries') {
@@ -210,13 +349,11 @@ function SupplyChainWorkbench() {
       try {
         const res = await api.getTiers(targetType, targetId, showHistoricalEdges);
         setTierResult(res);
-        // Clear simulation so focus stays crisp
         setSimCompanyIds([]);
         setSimGenIds([]);
         setDisruptionResult(null);
-        // Expand participating companies if generation-level focus
         if (targetType === 'generation') {
-          ensureCompanyExpanded(Object.keys(res.companyTiers));
+          ensureCompanyExpanded(Object.keys(res.companyTiers).slice(0, 14));
         }
         showToast('已完成動態上下游 Tier 分級計算');
       } catch (err) {
@@ -301,7 +438,6 @@ function SupplyChainWorkbench() {
       setSimGenIds(genIds);
       setInspectorOpen(true);
       setInspectorTab('simulator');
-      // Expand companies involved so user can see exact generation links if desired
       const plById = new Map(dataset.product_lines.map((l) => [l.id, l]));
       const genCompIds = genIds
         .map((gid) => {
@@ -331,6 +467,84 @@ function SupplyChainWorkbench() {
       }
     },
     [showToast],
+  );
+
+  // --- Cross-Device Saved Analysis Bookmarks (Direct Firestore Web SDK) ---
+
+  const handleSaveBookmark = useCallback(
+    async (kind: 'disruption' | 'tier') => {
+      const user = await ensureSignedIn();
+      if (!user) return;
+      try {
+        let defaultTitle = '自訂分析書籤';
+        let targetType: '' | 'company' | 'generation' = '';
+        let targetId = '';
+        if (kind === 'tier' && tierResult) {
+          targetType = tierResult.targetType;
+          targetId = tierResult.targetId;
+          const coName =
+            tierResult.targetType === 'company'
+              ? dataset.companies.find((c) => c.id === tierResult.targetId)?.name
+              : dataset.product_generations.find((g) => g.id === tierResult.targetId)?.generation_name;
+          defaultTitle = `動態 Tier｜${coName ?? tierResult.targetId}`;
+        } else {
+          const names = simCompanyIds
+            .map((cid) => dataset.companies.find((c) => c.id === cid)?.name ?? cid)
+            .slice(0, 3);
+          const gNames = simGenIds
+            .map((gid) => dataset.product_generations.find((g) => g.id === gid)?.generation_name ?? gid)
+            .slice(0, 2);
+          defaultTitle = `斷鏈模擬｜${[...names, ...gNames].join(' + ') || '自訂劇本'}`;
+        }
+        const title = window.prompt('請輸入要跨裝置保存的分析書籤名稱：', defaultTitle);
+        if (!title || !title.trim()) return;
+        await saveAnalysisBookmark(user.uid, {
+          title: title.trim(),
+          kind,
+          targetType,
+          targetId,
+          companyIds: kind === 'disruption' ? simCompanyIds : [],
+          genIds: kind === 'disruption' ? simGenIds : [],
+          filterIndustryId,
+          notes: '',
+        });
+        showToast(`已跨裝置儲存書籤「${title.trim()}」`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '儲存書籤失敗', 'err');
+      }
+    },
+    [ensureSignedIn, tierResult, dataset, simCompanyIds, simGenIds, filterIndustryId, showToast],
+  );
+
+  const handleApplyBookmark = useCallback(
+    (bm: SavedAnalysis) => {
+      if (bm.filterIndustryId) {
+        handleFilterIndustryChange(bm.filterIndustryId);
+      }
+      if (bm.kind === 'tier' && bm.targetId && (bm.targetType === 'company' || bm.targetType === 'generation')) {
+        setSelection({ type: bm.targetType, id: bm.targetId });
+        setInspectorTab('detail');
+        handleRunTier(bm.targetType, bm.targetId);
+      } else {
+        handleApplySimPreset(bm.companyIds, bm.genIds);
+      }
+      if (isCompact) setInspectorOpen(false);
+    },
+    [handleFilterIndustryChange, handleRunTier, handleApplySimPreset, isCompact],
+  );
+
+  const handleDeleteBookmark = useCallback(
+    async (id: string) => {
+      const user = await ensureSignedIn();
+      if (!user) return;
+      try {
+        await deleteAnalysisBookmark(id);
+        showToast('已刪除分析書籤');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '刪除書籤失敗', 'err');
+      }
+    },
+    [ensureSignedIn, showToast],
   );
 
   // Collect all substitute generation IDs from active disruption simulation to highlight on canvas
@@ -438,22 +652,26 @@ function SupplyChainWorkbench() {
     [showToast],
   );
 
-  // --- CRUD Handlers ---
+  // --- CRUD Handlers (Deferred Google Sign-In on Save) ---
 
   const handleSaveIndustry = async (data: Partial<Industry>, editId?: string) => {
+    const user = await ensureSignedIn();
+    if (!user) return;
     if (editId) {
       await api.updateIndustry(editId, data);
-      showToast('已更新產業分類');
+      showToast('已更新產業分類並同步至雲端');
     } else {
       const created = await api.createIndustry(data);
       setExpandedIds((prev) => new Set([...prev, `ind:${created.id}`]));
-      showToast(`已新增產業「${created.name}」`);
+      showToast(`已新增產業「${created.name}」並同步至雲端`);
     }
     await loadGraph();
   };
 
   const handleDeleteIndustry = async (ind: Industry) => {
     if (!window.confirm(`確定要刪除產業「${ind.name}」嗎？`)) return;
+    const user = await ensureSignedIn();
+    if (!user) return;
     try {
       await api.deleteIndustry(ind.id);
       setSelection(null);
@@ -465,6 +683,8 @@ function SupplyChainWorkbench() {
   };
 
   const handleSaveCategory = async (data: Partial<ComponentCategory>, editId?: string) => {
+    const user = await ensureSignedIn();
+    if (!user) return;
     if (editId) {
       await api.updateCategory(editId, data);
       showToast('已更新標準品類');
@@ -476,19 +696,23 @@ function SupplyChainWorkbench() {
   };
 
   const handleSaveCompany = async (data: Partial<Company>, editId?: string) => {
+    const user = await ensureSignedIn();
+    if (!user) return;
     if (editId) {
       await api.updateCompany(editId, data);
-      showToast('已更新公司資料');
+      showToast('已更新公司資料並跨裝置同步');
     } else {
       const created = await api.createCompany(data);
       setSelection({ type: 'company', id: created.id });
-      showToast(`已新增公司「${created.name}」`);
+      showToast(`已新增公司「${created.name}」並跨裝置同步`);
     }
     await loadGraph();
   };
 
   const handleDeleteCompany = async (comp: Company) => {
     if (!window.confirm(`確定刪除公司「${comp.name}」及其所有產品世代與供給連線嗎？`)) return;
+    const user = await ensureSignedIn();
+    if (!user) return;
     await api.deleteCompany(comp.id);
     setSelection(null);
     showToast(`已刪除公司「${comp.name}」`);
@@ -496,16 +720,20 @@ function SupplyChainWorkbench() {
   };
 
   const handleQuickHealthUpdate = async (comp: Company, status: CompanyHealthStatus) => {
+    const user = await ensureSignedIn();
+    if (!user) return;
     await api.updateCompany(comp.id, {
       ...comp,
       health_status: status,
       status_updated_at: new Date().toISOString().slice(0, 10),
     });
-    showToast(`已更新「${comp.name}」營運狀態`);
+    showToast(`已更新「${comp.name}」營運狀態並同步`);
     await loadGraph();
   };
 
   const handleSaveProductLine = async (data: Partial<ProductLine>, editId?: string) => {
+    const user = await ensureSignedIn();
+    if (!user) return;
     if (editId) {
       await api.updateProductLine(editId, data);
       showToast('已更新產品線');
@@ -518,12 +746,16 @@ function SupplyChainWorkbench() {
 
   const handleDeleteProductLine = async (line: ProductLine) => {
     if (!window.confirm(`確定刪除產品線「${line.name}」及其所有世代？`)) return;
+    const user = await ensureSignedIn();
+    if (!user) return;
     await api.deleteProductLine(line.id);
     showToast(`已刪除產品線「${line.name}」`);
     await loadGraph();
   };
 
   const handleSaveProductGen = async (data: Partial<ProductGeneration>, editId?: string) => {
+    const user = await ensureSignedIn();
+    if (!user) return;
     if (editId) {
       await api.updateProductGen(editId, data);
       showToast('已更新產品世代');
@@ -539,6 +771,8 @@ function SupplyChainWorkbench() {
 
   const handleDeleteProductGen = async (gen: ProductGeneration) => {
     if (!window.confirm(`確定刪除產品世代「${gen.generation_name}」及其所有供給連線？`)) return;
+    const user = await ensureSignedIn();
+    if (!user) return;
     await api.deleteProductGen(gen.id);
     setSelection(null);
     showToast(`已刪除世代「${gen.generation_name}」`);
@@ -546,6 +780,8 @@ function SupplyChainWorkbench() {
   };
 
   const handleSaveSupplyEdge = async (data: Partial<SupplyEdge>, editId?: string) => {
+    const user = await ensureSignedIn();
+    if (!user) return;
     if (editId) {
       await api.updateSupplyEdge(editId, data);
       showToast('已更新供給連線');
@@ -559,6 +795,8 @@ function SupplyChainWorkbench() {
 
   const handleDeleteSupplyEdge = async (edge: SupplyEdge) => {
     if (!window.confirm('確定刪除此條供給連線嗎？')) return;
+    const user = await ensureSignedIn();
+    if (!user) return;
     await api.deleteSupplyEdge(edge.id);
     setSelection(null);
     showToast('已刪除供給連線');
@@ -566,16 +804,19 @@ function SupplyChainWorkbench() {
   };
 
   const handleResetSeed = async () => {
-    if (!window.confirm('將資料庫重設回預設的「半導體 × PCB × AI 伺服器 × 網通光通訊」範例資料嗎？')) {
+    if (!window.confirm('將您的工作區重設回預設的 13 大產業（151 家公司）完整範例資料嗎？')) {
       return;
     }
+    const user = await ensureSignedIn();
+    if (!user) return;
     const res = await api.resetSeed();
     setDataset(res.dataset);
     setTierResult(null);
     handleClearSimulation();
     setSelection(null);
-    setExpandedIds(new Set(res.dataset.industries.map((i) => `ind:${i.id}`)));
-    showToast('已重設範例資料庫');
+    setFilterIndustryId('');
+    setExpandedIds(new Set());
+    showToast('已重設為預設 13 大產業圖譜');
     setTimeout(() => fitView({ padding: 0.12, duration: 350 }), 100);
   };
 
@@ -603,11 +844,11 @@ function SupplyChainWorkbench() {
           <div className="scg-brand-mark" aria-hidden="true">
             <GitBranch size={17} />
           </div>
-          <div>
+          <div className="scg-brand-copy">
             <h1 className="scg-app-title">Supply Chain Graph</h1>
             <div className="scg-app-subtitle">
-              {topIndustries.length} 大產業 · {dataset.companies.length} 公司 ·{' '}
-              {dataset.product_generations.length} 產品世代 · {dataset.supply_edges.length} 供給線
+              {topIndustries.length} 產業 · {dataset.companies.length} 公司 ·{' '}
+              {dataset.product_generations.length} 世代 · {dataset.supply_edges.length} 連線
             </div>
           </div>
         </div>
@@ -620,9 +861,9 @@ function SupplyChainWorkbench() {
               id="scg-global-search"
               type="text"
               className="scg-search-input"
-              placeholder="搜尋公司、股號、世代或規格 (如 M8, CoWoS)..."
+              placeholder="搜尋公司、股號、規格 (M8, CoWoS)..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
             />
             {searchQuery && (
               <button type="button" className="scg-clear-x" onClick={() => setSearchQuery('')}>
@@ -639,7 +880,7 @@ function SupplyChainWorkbench() {
             onChange={(e) => handleFilterIndustryChange(e.target.value)}
           >
             <option value="">
-              全部產業 ({dataset.industries.filter((i) => !i.parent_industry_id).length} 大類 / {dataset.companies.length} 家)
+              全部產業 ({topIndustries.length} 大類 / {dataset.companies.length} 家)
             </option>
             {dataset.industries
               .filter((i) => !i.parent_industry_id)
@@ -683,7 +924,7 @@ function SupplyChainWorkbench() {
               id="btn-depth-generations"
               className="scg-depth-btn"
               onClick={() => setDepthPreset('generations')}
-              title="全展開至每一代產品節點（可直接拖曳拉線）"
+              title="全展開至每一代產品節點"
             >
               展開至世代
             </button>
@@ -702,7 +943,7 @@ function SupplyChainWorkbench() {
             }}
           >
             <Flame size={14} />
-            斷鏈模擬
+            <span className="scg-hide-xs">斷鏈模擬</span>
             {simCompanyIds.length + simGenIds.length > 0 && (
               <span className="scg-btn-count">{simCompanyIds.length + simGenIds.length}</span>
             )}
@@ -716,7 +957,7 @@ function SupplyChainWorkbench() {
               onClick={() => setCreateMenuOpen((o) => !o)}
             >
               <Plus size={14} />
-              新增資料
+              <span className="scg-hide-sm">新增</span>
             </button>
             {createMenuOpen && (
               <div className="scg-dropdown-menu" onMouseLeave={() => setCreateMenuOpen(false)}>
@@ -788,29 +1029,57 @@ function SupplyChainWorkbench() {
           <button
             type="button"
             id="btn-csv-sheets"
-            className="scg-btn scg-btn-secondary scg-btn-sm"
+            className="scg-btn scg-btn-secondary scg-btn-sm scg-hide-md"
             title="CSV / Google Sheets 匯入匯出"
             onClick={() => setCsvModalOpen(true)}
           >
             <FileSpreadsheet size={14} />
-            Sheets / CSV
+            Sheets
           </button>
 
           <button
             type="button"
             id="btn-schema-modal"
-            className="scg-btn-icon"
-            title="檢視 SQLite 資料庫 Schema 設計規格"
+            className="scg-btn-icon scg-hide-md"
+            title="檢視供應鏈資料模型結構"
             onClick={() => setSchemaModalOpen(true)}
           >
             <Database size={16} />
           </button>
 
+          {currentUser ? (
+            <div className="scg-auth-chip" title={`已登入並跨裝置同步：${currentUser.email ?? ''}`}>
+              <span className="scg-auth-dot" />
+              <span className="scg-auth-name">
+                {currentUser.displayName || currentUser.email?.split('@')[0] || '已同步'}
+              </span>
+              <button
+                type="button"
+                className="scg-auth-signout"
+                title="登出"
+                onClick={handleSignOutClick}
+              >
+                <LogOut size={13} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              id="btn-google-signin"
+              className="scg-btn scg-btn-secondary scg-btn-sm"
+              onClick={handleSignInClick}
+              title="使用 Google 帳號登入即可跨裝置同步編輯內容"
+            >
+              <LogIn size={14} />
+              <span className="scg-hide-xs">Sign in with Google</span>
+            </button>
+          )}
+
           {!inspectorOpen && (
             <button
               type="button"
               className="scg-btn-icon"
-              title="展開右側檢視面板"
+              title="展開詳情與模擬面板"
               onClick={() => setInspectorOpen(true)}
             >
               <PanelRightOpen size={16} />
@@ -818,6 +1087,27 @@ function SupplyChainWorkbench() {
           )}
         </div>
       </header>
+
+      {/* Embedded Preview / Popup-Blocked Auth Fallback Alert */}
+      {authBanner && (
+        <div className="scg-auth-alert" role="alert">
+          <span>{authBanner.message}</span>
+          {authBanner.standaloneUrl && (
+            <a
+              href={authBanner.standaloneUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="scg-auth-alert-link"
+            >
+              <ExternalLink size={13} />
+              Open in Browser to Sign In
+            </a>
+          )}
+          <button type="button" className="scg-clear-x-inline" onClick={() => setAuthBanner(null)}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {/* Main Workspace */}
       <main className="scg-workspace">
@@ -838,8 +1128,17 @@ function SupplyChainWorkbench() {
                     {Object.keys(tierResult.downstreamCounts).length > 0 &&
                       ` · 下游 (${Object.values(tierResult.downstreamCounts).reduce((a, b) => a + b, 0)})`}
                   </span>
+                  <button
+                    type="button"
+                    className="scg-banner-clear"
+                    title="跨裝置儲存此動態 Tier 書籤"
+                    onClick={() => handleSaveBookmark('tier')}
+                  >
+                    <Bookmark size={12} />
+                    儲存
+                  </button>
                   <button type="button" className="scg-banner-clear" onClick={() => setTierResult(null)}>
-                    清除聚焦
+                    清除
                   </button>
                 </>
               )}
@@ -848,14 +1147,14 @@ function SupplyChainWorkbench() {
                   <Flame size={15} />
                   <span>
                     <strong>斷鏈模擬進行中：</strong>
-                    {disruptionResult.summary.criticalCount} 致命停擺 ·{' '}
-                    {disruptionResult.summary.highCount} 重大瓶頸 ·{' '}
-                    {disruptionResult.summary.cascadingCount} 下游連帶
+                    {disruptionResult.summary.criticalCount} 致命 ·{' '}
+                    {disruptionResult.summary.highCount} 重大 ·{' '}
+                    {disruptionResult.summary.cascadingCount} 連帶
                     {disruptionResult.summary.affectedIndustries.length > 0 &&
-                      `（波及：${disruptionResult.summary.affectedIndustries.join('、')}）`}
+                      `（${disruptionResult.summary.affectedIndustries.slice(0, 4).join('、')}）`}
                   </span>
                   <button type="button" className="scg-banner-clear" onClick={handleClearSimulation}>
-                    結束模擬
+                    結束
                   </button>
                 </>
               )}
@@ -864,13 +1163,13 @@ function SupplyChainWorkbench() {
 
           {/* Top-right subtle Canvas Utilities */}
           <div className="scg-canvas-tools">
-            <label className="scg-toggle-pill" title="顯示已遭取代或自然結束的歷史供給線">
+            <label className="scg-toggle-pill scg-hide-sm" title="顯示已遭取代或自然結束的歷史供給線">
               <input
                 type="checkbox"
                 checked={showHistoricalEdges}
                 onChange={(e) => setShowHistoricalEdges(e.target.checked)}
               />
-              顯示歷史停供線
+              歷史停供線
             </label>
             <button
               type="button"
@@ -883,17 +1182,17 @@ function SupplyChainWorkbench() {
             </button>
             <button
               type="button"
-              className="scg-tool-pill-btn"
+              className="scg-tool-pill-btn scg-hide-xs"
               title="重設預設跨產業範例資料"
               onClick={handleResetSeed}
             >
               <RotateCcw size={13} />
-              重設範例
+              重設
             </button>
           </div>
 
           {loading ? (
-            <div className="scg-loading-state">正在載入 SQLite 跨產業供應鏈圖譜...</div>
+            <div className="scg-loading-state">正在載入跨產業供應鏈圖譜...</div>
           ) : (
             <ReactFlow
               nodes={nodes}
@@ -903,24 +1202,26 @@ function SupplyChainWorkbench() {
               onEdgeClick={handleEdgeClick}
               onConnect={handleConnect}
               onPaneClick={() => setSelection(null)}
-              minZoom={0.2}
+              minZoom={0.14}
               maxZoom={1.8}
               fitView
               fitViewOptions={{ padding: 0.12 }}
               proOptions={{ hideAttribution: true }}
             >
               <Controls position="bottom-left" showInteractive={false} />
-              <MiniMap
-                position="bottom-right"
-                pannable
-                zoomable
-                nodeColor={(n) => {
-                  if (n.type === 'industryNode') return '#CBD5E1';
-                  if (n.type === 'companyNode') return '#475569';
-                  return '#1D4ED8';
-                }}
-                maskColor="rgba(241, 245, 249, 0.72)"
-              />
+              {!isCompact && (
+                <MiniMap
+                  position="bottom-right"
+                  pannable
+                  zoomable
+                  nodeColor={(n) => {
+                    if (n.type === 'industryNode') return '#CBD5E1';
+                    if (n.type === 'companyNode') return '#475569';
+                    return '#1D4ED8';
+                  }}
+                  maskColor="rgba(241, 245, 249, 0.72)"
+                />
+              )}
             </ReactFlow>
           )}
 
@@ -943,6 +1244,15 @@ function SupplyChainWorkbench() {
             </span>
           </div>
         </div>
+
+        {/* Mobile/Tablet Backdrop Scrim behind slide-over Inspector */}
+        {inspectorOpen && isCompact && (
+          <div
+            className="scg-drawer-scrim"
+            aria-hidden="true"
+            onClick={() => setInspectorOpen(false)}
+          />
+        )}
 
         {/* Right Inspector & Disruption Simulator */}
         {inspectorOpen && (
@@ -975,6 +1285,10 @@ function SupplyChainWorkbench() {
             onToggleIncludeReal={setIncludeRealDisruptions}
             onApplySimPreset={handleApplySimPreset}
             onClearSimulation={handleClearSimulation}
+            savedAnalyses={savedAnalyses}
+            onSaveBookmark={handleSaveBookmark}
+            onApplyBookmark={handleApplyBookmark}
+            onDeleteBookmark={handleDeleteBookmark}
             onQuickHealthUpdate={handleQuickHealthUpdate}
             onEditIndustry={(ind) => setEditorModal({ kind: 'industry', initial: ind, isEdit: true })}
             onDeleteIndustry={handleDeleteIndustry}
@@ -997,7 +1311,9 @@ function SupplyChainWorkbench() {
               setEditorModal({ kind: 'product_gen', initial: gen, isEdit: true })
             }
             onDeleteProductGen={handleDeleteProductGen}
-            onCreateSupplyEdge={(preset) => setEditorModal({ kind: 'supply_edge', initial: preset })}
+            onCreateSupplyEdge={(preset) =>
+              setEditorModal({ kind: 'supply_edge', initial: preset })
+            }
             onEditSupplyEdge={(edge) =>
               setEditorModal({ kind: 'supply_edge', initial: edge, isEdit: true })
             }
@@ -1019,9 +1335,17 @@ function SupplyChainWorkbench() {
         onSaveProductGen={handleSaveProductGen}
         onSaveSupplyEdge={handleSaveSupplyEdge}
       />
-      <CsvSheetsModal open={csvModalOpen} onClose={() => setCsvModalOpen(false)} onImported={loadGraph} />
+
+      <CsvSheetsModal
+        open={csvModalOpen}
+        onClose={() => setCsvModalOpen(false)}
+        onImported={loadGraph}
+        onEnsureSignedIn={async () => Boolean(await ensureSignedIn())}
+      />
+
       <SchemaModal open={schemaModalOpen} onClose={() => setSchemaModalOpen(false)} />
 
+      {/* Toast */}
       {toast && (
         <div className={`scg-toast toast-${toast.kind}`} role="status">
           {toast.text}

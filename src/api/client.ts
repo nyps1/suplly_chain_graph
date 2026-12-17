@@ -11,12 +11,19 @@ import type {
   SupplyEdge,
   TierResult,
 } from '../../shared/types';
+import { auth } from '../lib/firebase';
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
     ...(options?.body ? { 'Content-Type': 'application/json' } : {}),
     ...((options?.headers as Record<string, string> | undefined) ?? {}),
   };
+
+  if (auth.currentUser) {
+    const idToken = await auth.currentUser.getIdToken();
+    headers.Authorization = `Bearer ${idToken}`;
+  }
+
   const res = await fetch(url, {
     ...options,
     headers,

@@ -1,9 +1,18 @@
-import type Database from 'better-sqlite3';
-import { clearAllTables, getDb } from './db.ts';
+import type {
+  Company,
+  ComponentCategory,
+  FullGraphDataset,
+  Industry,
+  ProductGeneration,
+  ProductLine,
+  SupplyEdge,
+} from '../shared/types.ts';
 import { part1TechMaterials } from './seed/part1_tech.ts';
 import { part2Systems } from './seed/part2_systems.ts';
 import { part3PowerTradFin } from './seed/part3_power_trad_fin.ts';
 import type { SeedBundle } from './seed/types.ts';
+
+export const SEED_VERSION = '2026-12-17-v3-13industries';
 
 const SEED_BUNDLES: SeedBundle[] = [
   part1TechMaterials,
@@ -11,48 +20,30 @@ const SEED_BUNDLES: SeedBundle[] = [
   part3PowerTradFin,
 ];
 
-export function seedSampleData(
-  db: Database.Database = getDb(),
-  force = false,
-): {
-  seeded: boolean;
-  counts?: {
-    industries: number;
-    categories: number;
-    companies: number;
-    lines: number;
-    gens: number;
-    edges: number;
-  };
-} {
-  const existingCount = (
-    db.prepare('SELECT COUNT(*) as cnt FROM industries').get() as { cnt: number }
-  ).cnt;
+/**
+ * Builds the validated 13-industry / 151-company baseline supply chain dataset
+ * to seed into Firestore (`catalog_datasets` and new user `workspaces`).
+ */
+export function buildSeedDataset(): FullGraphDataset {
+  const rawIndustries = SEED_BUNDLES.flatMap((b) => b.industries);
+  const rawCategories = SEED_BUNDLES.flatMap((b) => b.categories);
+  const rawCompanies = SEED_BUNDLES.flatMap((b) => b.companies);
+  const rawLines = SEED_BUNDLES.flatMap((b) => b.lines);
+  const rawGens = SEED_BUNDLES.flatMap((b) => b.gens);
+  const rawEdges = SEED_BUNDLES.flatMap((b) => b.edges);
 
-  if (existingCount > 0 && !force) {
-    return { seeded: false };
-  }
+  const industryIds = new Set(rawIndustries.map((i) => i.id));
+  const categoryIds = new Set(rawCategories.map((c) => c.id));
+  const companyIds = new Set(rawCompanies.map((c) => c.id));
+  const lineIds = new Set(rawLines.map((l) => l.id));
+  const genIds = new Set(rawGens.map((g) => g.id));
 
-  const industries = SEED_BUNDLES.flatMap((b) => b.industries);
-  const categories = SEED_BUNDLES.flatMap((b) => b.categories);
-  const companies = SEED_BUNDLES.flatMap((b) => b.companies);
-  const lines = SEED_BUNDLES.flatMap((b) => b.lines);
-  const gens = SEED_BUNDLES.flatMap((b) => b.gens);
-  const edges = SEED_BUNDLES.flatMap((b) => b.edges);
-
-  const industryIds = new Set(industries.map((i) => i.id));
-  const categoryIds = new Set(categories.map((c) => c.id));
-  const companyIds = new Set(companies.map((c) => c.id));
-  const lineIds = new Set(lines.map((l) => l.id));
-  const genIds = new Set(gens.map((g) => g.id));
-
-  // Pre-flight referential integrity check before mutating SQLite
-  for (const ind of industries) {
+  for (const ind of rawIndustries) {
     if (ind.parent && !industryIds.has(ind.parent)) {
       throw new Error(`Invalid parent industry "${ind.parent}" on industry "${ind.id}"`);
     }
   }
-  for (const co of companies) {
+  for (const co of rawCompanies) {
     if (!industryIds.has(co.primary)) {
       throw new Error(`Invalid primary industry "${co.primary}" on company "${co.id}"`);
     }
@@ -62,7 +53,7 @@ export function seedSampleData(
       }
     }
   }
-  for (const pl of lines) {
+  for (const pl of rawLines) {
     if (!companyIds.has(pl.company)) {
       throw new Error(`Invalid company "${pl.company}" on product line "${pl.id}"`);
     }
@@ -70,7 +61,7 @@ export function seedSampleData(
       throw new Error(`Invalid category "${pl.cat}" on product line "${pl.id}"`);
     }
   }
-  for (const pg of gens) {
+  for (const pg of rawGens) {
     if (!lineIds.has(pg.line)) {
       throw new Error(`Invalid product line "${pg.line}" on generation "${pg.id}"`);
     }
@@ -78,7 +69,7 @@ export function seedSampleData(
       throw new Error(`Invalid prev generation "${pg.prev}" on generation "${pg.id}"`);
     }
   }
-  for (const e of edges) {
+  for (const e of rawEdges) {
     if (!genIds.has(e.from)) {
       throw new Error(`Invalid edge.from "${e.from}" on edge "${e.id}"`);
     }
@@ -87,128 +78,90 @@ export function seedSampleData(
     }
   }
 
-  const run = db.transaction(() => {
-    clearAllTables(db);
+  const industries: Industry[] = rawIndustries
+    .map((ind) => ({
+      id: ind.id,
+      name: ind.name,
+      parent_industry_id: ind.parent,
+      color: ind.color,
+      description: ind.desc,
+      sort_order: ind.order,
+    }))
+    .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, 'zh-Hant'));
 
-    const insertIndustry = db.prepare(`
-      INSERT INTO industries (id, name, parent_industry_id, color, description, sort_order)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `);
-    for (const ind of industries) {
-      insertIndustry.run(ind.id, ind.name, ind.parent, ind.color, ind.desc, ind.order);
-    }
+  const component_categories: ComponentCategory[] = rawCategories
+    .map((cat) => ({
+      id: cat.id,
+      name: cat.name,
+      stage_hint: cat.stage,
+      description: cat.desc,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
 
-    const insertCat = db.prepare(`
-      INSERT INTO component_categories (id, name, stage_hint, description)
-      VALUES (?, ?, ?, ?)
-    `);
-    for (const cat of categories) {
-      insertCat.run(cat.id, cat.name, cat.stage, cat.desc);
-    }
+  const companies: Company[] = rawCompanies
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      ticker: c.ticker,
+      market: c.market ?? 'TW',
+      primary_industry_id: c.primary,
+      secondary_industry_ids: Array.from(
+        new Set((c.secondary ?? []).filter((sec) => sec !== c.primary)),
+      ),
+      health_status: c.health ?? 'normal',
+      status_reason: c.reason ?? '',
+      status_updated_at: '2026-12-17',
+      financial_summary: c.fin,
+      notes_md: c.notes ?? '',
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
 
-    const insertCompany = db.prepare(`
-      INSERT INTO companies (
-        id, name, ticker, market, primary_industry_id, health_status,
-        status_reason, status_updated_at, financial_summary, notes_md
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    const insertSecInd = db.prepare(`
-      INSERT OR IGNORE INTO company_secondary_industries (company_id, industry_id) VALUES (?, ?)
-    `);
-    for (const c of companies) {
-      insertCompany.run(
-        c.id,
-        c.name,
-        c.ticker,
-        c.market ?? 'TW',
-        c.primary,
-        c.health ?? 'normal',
-        c.reason ?? '',
-        '2026-12-17',
-        c.fin,
-        c.notes ?? '',
-      );
-      for (const sec of c.secondary ?? []) {
-        if (sec !== c.primary) {
-          insertSecInd.run(c.id, sec);
-        }
-      }
-    }
+  const product_lines: ProductLine[] = rawLines.map((pl) => ({
+    id: pl.id,
+    company_id: pl.company,
+    component_category_id: pl.cat,
+    name: pl.name,
+    revenue_share_note: pl.rev ?? '',
+    notes_md: pl.notes ?? '',
+  }));
 
-    const insertLine = db.prepare(`
-      INSERT INTO product_lines (id, company_id, component_category_id, name, revenue_share_note, notes_md)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `);
-    for (const pl of lines) {
-      insertLine.run(pl.id, pl.company, pl.cat, pl.name, pl.rev ?? '', pl.notes ?? '');
-    }
+  const product_generations: ProductGeneration[] = rawGens.map((pg) => ({
+    id: pg.id,
+    product_line_id: pg.line,
+    generation_name: pg.name,
+    generation_order: pg.order ?? 1,
+    prev_generation_id: pg.prev ?? null,
+    spec_grade: pg.spec,
+    spec_tags: pg.tags ?? [],
+    lifecycle_status: pg.lifecycle ?? 'mass_production',
+    release_period: pg.release ?? '量產',
+    notes_md: pg.notes ?? '',
+  }));
 
-    const insertGen = db.prepare(`
-      INSERT INTO product_generations (
-        id, product_line_id, generation_name, generation_order, prev_generation_id,
-        spec_grade, spec_tags, lifecycle_status, release_period, notes_md
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    for (const pg of gens) {
-      insertGen.run(
-        pg.id,
-        pg.line,
-        pg.name,
-        pg.order ?? 1,
-        pg.prev ?? null,
-        pg.spec,
-        JSON.stringify(pg.tags ?? []),
-        pg.lifecycle ?? 'mass_production',
-        pg.release ?? '量產',
-        pg.notes ?? '',
-      );
-    }
+  const supply_edges: SupplyEdge[] = rawEdges.map((e) => ({
+    id: e.id,
+    from_product_gen_id: e.from,
+    to_product_gen_id: e.to,
+    status: e.status ?? 'active',
+    supply_role: e.role ?? 'primary',
+    share_pct: e.share ?? null,
+    switching_difficulty: e.diff ?? 'medium',
+    qualification_months: e.qual ?? 4,
+    effective_from: e.effFrom ?? '2025-Q1',
+    effective_to: e.effTo ?? '',
+    status_reason: e.reason ?? '',
+    confidence: e.conf ?? 'confirmed',
+    source_url: '',
+    source_note: e.source ?? '台股期貨供應鏈研究',
+    notes: e.notes ?? '',
+  }));
 
-    const insertEdge = db.prepare(`
-      INSERT INTO supply_edges (
-        id, from_product_gen_id, to_product_gen_id, status, supply_role, share_pct,
-        switching_difficulty, qualification_months, effective_from, effective_to,
-        status_reason, confidence, source_url, source_note, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    for (const e of edges) {
-      insertEdge.run(
-        e.id,
-        e.from,
-        e.to,
-        e.status ?? 'active',
-        e.role ?? 'primary',
-        e.share ?? null,
-        e.diff ?? 'medium',
-        e.qual ?? 4,
-        e.effFrom ?? '2025-Q1',
-        e.effTo ?? '',
-        e.reason ?? '',
-        e.conf ?? 'confirmed',
-        '',
-        e.source ?? '台股期貨供應鏈研究',
-        e.notes ?? '',
-      );
-    }
-  });
-
-  run();
   return {
-    seeded: true,
-    counts: {
-      industries: industries.length,
-      categories: categories.length,
-      companies: companies.length,
-      lines: lines.length,
-      gens: gens.length,
-      edges: edges.length,
-    },
+    industries,
+    component_categories,
+    companies,
+    product_lines,
+    product_generations,
+    supply_edges,
   };
-}
-
-// Allow running `npm run seed` directly from CLI
-const isDirectRun = process.argv[1]?.endsWith('seed.ts');
-if (isDirectRun) {
-  const result = seedSampleData(getDb(), true);
-  console.log('Database seeded:', result);
 }

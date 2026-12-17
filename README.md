@@ -20,20 +20,20 @@
    - 依 `supply_role`（獨供／一供／二供）、`share_pct`（占比）與 `qualification_months`（認證週期）判定嚴重度（致命停擺／重大瓶頸／可緩衝／下游連帶）。
    - 透過標準品類（`component_categories`）與規格等級（`spec_grade`，如 `M8`、`CoWoS-L`、`Liquid-1200W`）自動列出三層排序替代廠：既有備援 → 同規格同業 → 同品類候選，並可一鍵建立備援連線。
 
-4. **本地 SQLite ＋ CSV / Google Sheets 雙向匯入匯出**
-   - 完整 7 張資料表規格、ER 關聯圖與欄位定義請參閱 [docs/SCHEMA.md](./docs/SCHEMA.md)。
+4. **雲端跨裝置同步 ＋ CSV / Google Sheets 雙向匯入匯出**
+   - 支援手機、平板、桌機全裝置瀏覽；使用 Google 帳號登入後即可將個人編輯的工作區與分析書籤即時跨裝置同步。
    - 支援在網頁介面直接編輯，或一鍵複製 TSV 貼入 Google Sheets 批次維護後再貼回匯入（UPSERT）。
 
 ## 快速啟動
 
 ```bash
 npm install
-npm run dev
+npm run build
+npm start
 ```
 
-- 前端互動圖譜：`http://localhost:5173`
-- 後端 SQLite API：`http://localhost:3001`
-- 資料庫檔案：`data/supply_chain.db`（首次啟動自動初始化並寫入 **13 大關聯產業、35 層產業分類、151 家公司、187 個產品世代、197 條跨產業供給連線**；亦可執行 `npm run seed` 重設）
+- 預設啟動後端與前端靜態服務於 `http://localhost:8080`（可透過 `PORT` 環境變數調整；本地熱重載開發可執行 `npm run dev`）
+- 首次存取即自動寫入並提供 **13 大關聯產業、35 層產業分類、151 家公司、187 個產品世代、197 條跨產業供給連線** 之基準圖譜。
 
 ### 內建 13 大台股期貨全產業圖譜（無環拓撲 6 欄分層）
 

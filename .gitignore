@@ -9,8 +9,11 @@ lerna-debug.log*
 
 node_modules
 dist
+dist-server
 dist-ssr
 *.local
+.env
+.env.*
 
 # Editor directories and files
 .vscode/*
@@ -23,8 +26,4 @@ dist-ssr
 *.sln
 *.sw?
 
-# SQLite database files (auto-initialized and seeded on startup)
-data/*.db
-data/*.db-wal
-data/*.db-shm
 

@@ -232,3 +232,19 @@ export interface GenerationDiffResult {
   companyName: string;
   items: GenerationDiffItem[];
 }
+
+export interface SavedAnalysis {
+  id: string;
+  ownerId: string;
+  title: string;
+  kind: 'disruption' | 'tier';
+  targetType: '' | 'company' | 'generation';
+  targetId: string;
+  companyIds: string[];
+  genIds: string[];
+  filterIndustryId: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+

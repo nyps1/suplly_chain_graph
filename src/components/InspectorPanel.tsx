@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowRight,
+  Bookmark,
   Building2,
   Crosshair,
   ExternalLink,
@@ -26,6 +27,7 @@ import type {
   Industry,
   ProductGeneration,
   ProductLine,
+  SavedAnalysis,
   SupplyEdge,
   TierResult,
 } from '../../shared/types';
@@ -67,6 +69,10 @@ interface InspectorPanelProps {
   onToggleIncludeReal: (val: boolean) => void;
   onApplySimPreset: (companyIds: string[], genIds: string[]) => void;
   onClearSimulation: () => void;
+  savedAnalyses: SavedAnalysis[];
+  onSaveBookmark: (kind: 'disruption' | 'tier') => Promise<void>;
+  onApplyBookmark: (item: SavedAnalysis) => void;
+  onDeleteBookmark: (id: string) => Promise<void>;
   onQuickHealthUpdate: (company: Company, status: CompanyHealthStatus) => void;
   onEditIndustry: (ind: Industry) => void;
   onDeleteIndustry: (ind: Industry) => void;
@@ -962,7 +968,17 @@ export function InspectorPanel(props: InspectorPanelProps) {
         {disruptionResult ? (
           <>
             <section className="scg-section">
-              <h3 className="scg-section-title">衝擊評估總覽</h3>
+              <div className="scg-section-head">
+                <h3 className="scg-section-title">衝擊評估總覽</h3>
+                <button
+                  type="button"
+                  className="scg-btn scg-btn-secondary scg-btn-xs"
+                  onClick={() => props.onSaveBookmark('disruption')}
+                >
+                  <Bookmark size={12} />
+                  儲存此劇本
+                </button>
+              </div>
               <div className="scg-stat-grid">
                 <div className="scg-stat-cell stat-critical">
                   <span className="scg-stat-num">{disruptionResult.summary.criticalCount}</span>
@@ -1129,8 +1145,14 @@ export function InspectorPanel(props: InspectorPanelProps) {
           )}
         </button>
         {props.onClosePanel && (
-          <button type="button" className="scg-btn-icon" title="收合側邊欄" onClick={props.onClosePanel}>
+          <button
+            type="button"
+            className="scg-btn-icon scg-inspector-close"
+            title="收合側邊欄／返回畫布"
+            onClick={props.onClosePanel}
+          >
             <X size={15} />
+            <span className="scg-mobile-only-label">畫布</span>
           </button>
         )}
       </div>
@@ -1146,7 +1168,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
           <ul>
             <li><strong>動態上下游 Tier 分級</strong>：選定任一產品世代（如鴻海 GB200），即時計算跨產業 Tier 1 / 2 / 3。</li>
             <li><strong>歷代供應鏈比對</strong>：比對前一代與這一代（如 H100 vs GB200）誰新增、誰升級、誰退場。</li>
-            <li><strong>拖曳拉線建關聯</strong>：展開兩家公司後，從上游產品世代右側圓點拉線至下游產品世代左側圓點，即可新增供給連線。</li>
+            <li><strong>多裝置即時同步</strong>：使用 Google 帳號登入後，你新增修改的供應鏈與分析書籤將在手機、平板與電腦同步。</li>
           </ul>
           <div className="scg-quick-start-box">
             <span className="scg-meta-label">快速導覽範例（13 大產業全收錄）：</span>
@@ -1184,6 +1206,39 @@ export function InspectorPanel(props: InspectorPanelProps) {
               模擬「台玻 Low-Dk2」跨產業斷鏈影響
             </button>
           </div>
+
+          {props.savedAnalyses.length > 0 && (
+            <div className="scg-quick-start-box" style={{ marginTop: 12 }}>
+              <span className="scg-meta-label">
+                <Bookmark size={12} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                我的跨裝置分析書籤 ({props.savedAnalyses.length})
+              </span>
+              <div className="scg-bookmark-list">
+                {props.savedAnalyses.map((bm) => (
+                  <div key={bm.id} className="scg-bookmark-row">
+                    <button
+                      type="button"
+                      className="scg-bookmark-open"
+                      onClick={() => props.onApplyBookmark(bm)}
+                    >
+                      <span className="scg-bookmark-title">{bm.title}</span>
+                      <span className="scg-bookmark-kind">
+                        {bm.kind === 'tier' ? '動態 Tier' : '斷鏈模擬'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="scg-btn-icon is-danger"
+                      title="刪除書籤"
+                      onClick={() => props.onDeleteBookmark(bm.id)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : selection.type === 'industry' ? (
         renderIndustryDetail(selection.id)

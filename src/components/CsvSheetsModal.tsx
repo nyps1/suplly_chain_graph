@@ -6,6 +6,7 @@ interface CsvSheetsModalProps {
   open: boolean;
   onClose: () => void;
   onImported: () => Promise<void>;
+  onEnsureSignedIn?: () => Promise<boolean>;
 }
 
 const TABLES = [
@@ -53,7 +54,7 @@ function csvToTsv(csv: string): string {
   return rows.map((r) => r.map((c) => c.replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
 }
 
-export function CsvSheetsModal({ open, onClose, onImported }: CsvSheetsModalProps) {
+export function CsvSheetsModal({ open, onClose, onImported, onEnsureSignedIn }: CsvSheetsModalProps) {
   const [mode, setMode] = useState<'export' | 'import'>('export');
   const [selectedTable, setSelectedTable] = useState('supply_edges');
   const [bundle, setBundle] = useState<Record<string, string>>({});
@@ -104,6 +105,13 @@ export function CsvSheetsModal({ open, onClose, onImported }: CsvSheetsModalProp
     setBusy(true);
     setImportResult(null);
     try {
+      if (onEnsureSignedIn) {
+        const ok = await onEnsureSignedIn();
+        if (!ok) {
+          setBusy(false);
+          return;
+        }
+      }
       const res = await api.importCsv(selectedTable, importText);
       setImportResult(res);
       if (res.upserted > 0) {

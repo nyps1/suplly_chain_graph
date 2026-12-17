@@ -1,5 +1,12 @@
-import type Database from 'better-sqlite3';
-import { getFullGraphDataset } from './db.ts';
+import type {
+  Company,
+  ComponentCategory,
+  FullGraphDataset,
+  Industry,
+  ProductGeneration,
+  ProductLine,
+  SupplyEdge,
+} from '../shared/types.ts';
 
 export type CsvTableName =
   | 'industries'
@@ -79,21 +86,20 @@ export function serializeRowsToCsv(columns: string[], rows: Array<Record<string,
   return [header, ...lines].join('\n');
 }
 
-export function exportTableToCsv(db: Database.Database, table: CsvTableName): string {
-  const dataset = getFullGraphDataset(db);
+export function exportTableToCsv(dataset: FullGraphDataset, table: CsvTableName): string {
   const columns = TABLE_COLUMNS[table];
   const rows = dataset[table] as unknown as Array<Record<string, unknown>>;
   return serializeRowsToCsv(columns, rows);
 }
 
-export function exportAllTablesToCsvBundle(db: Database.Database): Record<CsvTableName, string> {
+export function exportAllTablesToCsvBundle(dataset: FullGraphDataset): Record<CsvTableName, string> {
   return {
-    industries: exportTableToCsv(db, 'industries'),
-    component_categories: exportTableToCsv(db, 'component_categories'),
-    companies: exportTableToCsv(db, 'companies'),
-    product_lines: exportTableToCsv(db, 'product_lines'),
-    product_generations: exportTableToCsv(db, 'product_generations'),
-    supply_edges: exportTableToCsv(db, 'supply_edges'),
+    industries: exportTableToCsv(dataset, 'industries'),
+    component_categories: exportTableToCsv(dataset, 'component_categories'),
+    companies: exportTableToCsv(dataset, 'companies'),
+    product_lines: exportTableToCsv(dataset, 'product_lines'),
+    product_generations: exportTableToCsv(dataset, 'product_generations'),
+    supply_edges: exportTableToCsv(dataset, 'supply_edges'),
   };
 }
 
@@ -175,196 +181,146 @@ function nullableNum(val: string | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function upsertById<T extends { id: string }>(list: T[], item: T): T[] {
+  const idx = list.findIndex((x) => x.id === item.id);
+  if (idx >= 0) {
+    const next = [...list];
+    next[idx] = item;
+    return next;
+  }
+  return [...list, item];
+}
+
 export function importTableFromCsv(
-  db: Database.Database,
+  dataset: FullGraphDataset,
   table: CsvTableName,
   csvText: string,
-): { upserted: number; errors: string[] } {
+): { dataset: FullGraphDataset; upserted: number; errors: string[] } {
   const records = parseDelimitedText(csvText);
   if (records.length === 0) {
-    return { upserted: 0, errors: ['CSV / TSV 內容為空或缺少資料列'] };
+    return { dataset, upserted: 0, errors: ['CSV / TSV 內容為空或缺少資料列'] };
   }
+
+  const next: FullGraphDataset = {
+    industries: [...dataset.industries],
+    component_categories: [...dataset.component_categories],
+    companies: [...dataset.companies],
+    product_lines: [...dataset.product_lines],
+    product_generations: [...dataset.product_generations],
+    supply_edges: [...dataset.supply_edges],
+  };
 
   const errors: string[] = [];
   let upserted = 0;
 
-  const run = db.transaction(() => {
-    for (let idx = 0; idx < records.length; idx++) {
-      const r = records[idx];
-      const rowNum = idx + 2;
-      try {
-        if (!r.id) throw new Error('缺少必填欄位 id');
+  for (let idx = 0; idx < records.length; idx++) {
+    const r = records[idx];
+    const rowNum = idx + 2;
+    try {
+      if (!r.id) throw new Error('缺少必填欄位 id');
 
-        if (table === 'industries') {
-          db.prepare(`
-            INSERT INTO industries (id, name, parent_industry_id, color, description, sort_order, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-            ON CONFLICT(id) DO UPDATE SET
-              name = excluded.name,
-              parent_industry_id = excluded.parent_industry_id,
-              color = excluded.color,
-              description = excluded.description,
-              sort_order = excluded.sort_order,
-              updated_at = datetime('now')
-          `).run(
-            r.id,
-            r.name || r.id,
-            nullableStr(r.parent_industry_id),
-            r.color || '#3B6E8C',
-            r.description || '',
-            Number(r.sort_order || 0),
-          );
-        } else if (table === 'component_categories') {
-          db.prepare(`
-            INSERT INTO component_categories (id, name, stage_hint, description)
-            VALUES (?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-              name = excluded.name,
-              stage_hint = excluded.stage_hint,
-              description = excluded.description
-          `).run(r.id, r.name || r.id, r.stage_hint || 'component', r.description || '');
-        } else if (table === 'companies') {
-          db.prepare(`
-            INSERT INTO companies (
-              id, name, ticker, market, primary_industry_id, health_status,
-              status_reason, status_updated_at, financial_summary, notes_md, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-            ON CONFLICT(id) DO UPDATE SET
-              name = excluded.name,
-              ticker = excluded.ticker,
-              market = excluded.market,
-              primary_industry_id = excluded.primary_industry_id,
-              health_status = excluded.health_status,
-              status_reason = excluded.status_reason,
-              status_updated_at = excluded.status_updated_at,
-              financial_summary = excluded.financial_summary,
-              notes_md = excluded.notes_md,
-              updated_at = datetime('now')
-          `).run(
-            r.id,
-            r.name || r.id,
-            r.ticker || '',
-            r.market || '',
-            r.primary_industry_id,
-            r.health_status || 'normal',
-            r.status_reason || '',
-            r.status_updated_at || '',
-            r.financial_summary || '',
-            r.notes_md || '',
-          );
-
-          if (r.secondary_industry_ids !== undefined) {
-            db.prepare('DELETE FROM company_secondary_industries WHERE company_id = ?').run(r.id);
-            const secIds = r.secondary_industry_ids
-              .split('|')
-              .map((s) => s.trim())
-              .filter(Boolean);
-            const insertSec = db.prepare(
-              'INSERT OR IGNORE INTO company_secondary_industries (company_id, industry_id) VALUES (?, ?)',
-            );
-            for (const indId of secIds) insertSec.run(r.id, indId);
-          }
-        } else if (table === 'product_lines') {
-          db.prepare(`
-            INSERT INTO product_lines (id, company_id, component_category_id, name, revenue_share_note, notes_md, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-            ON CONFLICT(id) DO UPDATE SET
-              company_id = excluded.company_id,
-              component_category_id = excluded.component_category_id,
-              name = excluded.name,
-              revenue_share_note = excluded.revenue_share_note,
-              notes_md = excluded.notes_md,
-              updated_at = datetime('now')
-          `).run(
-            r.id,
-            r.company_id,
-            r.component_category_id,
-            r.name || r.id,
-            r.revenue_share_note || '',
-            r.notes_md || '',
-          );
-        } else if (table === 'product_generations') {
-          const tagsArr = (r.spec_tags || '')
-            .split('|')
-            .map((s) => s.trim())
-            .filter(Boolean);
-          db.prepare(`
-            INSERT INTO product_generations (
-              id, product_line_id, generation_name, generation_order, prev_generation_id,
-              spec_grade, spec_tags, lifecycle_status, release_period, notes_md, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-            ON CONFLICT(id) DO UPDATE SET
-              product_line_id = excluded.product_line_id,
-              generation_name = excluded.generation_name,
-              generation_order = excluded.generation_order,
-              prev_generation_id = excluded.prev_generation_id,
-              spec_grade = excluded.spec_grade,
-              spec_tags = excluded.spec_tags,
-              lifecycle_status = excluded.lifecycle_status,
-              release_period = excluded.release_period,
-              notes_md = excluded.notes_md,
-              updated_at = datetime('now')
-          `).run(
-            r.id,
-            r.product_line_id,
-            r.generation_name || r.id,
-            Number(r.generation_order || 1),
-            nullableStr(r.prev_generation_id),
-            r.spec_grade || '',
-            JSON.stringify(tagsArr),
-            r.lifecycle_status || 'mass_production',
-            r.release_period || '',
-            r.notes_md || '',
-          );
-        } else if (table === 'supply_edges') {
-          db.prepare(`
-            INSERT INTO supply_edges (
-              id, from_product_gen_id, to_product_gen_id, status, supply_role, share_pct,
-              switching_difficulty, qualification_months, effective_from, effective_to,
-              status_reason, confidence, source_url, source_note, notes, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-            ON CONFLICT(id) DO UPDATE SET
-              from_product_gen_id = excluded.from_product_gen_id,
-              to_product_gen_id = excluded.to_product_gen_id,
-              status = excluded.status,
-              supply_role = excluded.supply_role,
-              share_pct = excluded.share_pct,
-              switching_difficulty = excluded.switching_difficulty,
-              qualification_months = excluded.qualification_months,
-              effective_from = excluded.effective_from,
-              effective_to = excluded.effective_to,
-              status_reason = excluded.status_reason,
-              confidence = excluded.confidence,
-              source_url = excluded.source_url,
-              source_note = excluded.source_note,
-              notes = excluded.notes,
-              updated_at = datetime('now')
-          `).run(
-            r.id,
-            r.from_product_gen_id,
-            r.to_product_gen_id,
-            r.status || 'active',
-            r.supply_role || 'primary',
-            nullableNum(r.share_pct),
-            r.switching_difficulty || 'medium',
-            nullableNum(r.qualification_months),
-            r.effective_from || '',
-            r.effective_to || '',
-            r.status_reason || '',
-            r.confidence || 'confirmed',
-            r.source_url || '',
-            r.source_note || '',
-            r.notes || '',
-          );
+      if (table === 'industries') {
+        const item: Industry = {
+          id: r.id,
+          name: r.name || r.id,
+          parent_industry_id: nullableStr(r.parent_industry_id),
+          color: r.color || '#3B6E8C',
+          description: r.description || '',
+          sort_order: Number(r.sort_order || 0),
+        };
+        next.industries = upsertById(next.industries, item);
+      } else if (table === 'component_categories') {
+        const item: ComponentCategory = {
+          id: r.id,
+          name: r.name || r.id,
+          stage_hint: (r.stage_hint || 'component') as ComponentCategory['stage_hint'],
+          description: r.description || '',
+        };
+        next.component_categories = upsertById(next.component_categories, item);
+      } else if (table === 'companies') {
+        if (!r.primary_industry_id) throw new Error('缺少必填欄位 primary_industry_id');
+        const secIds = (r.secondary_industry_ids || '')
+          .split('|')
+          .map((s) => s.trim())
+          .filter((s) => s && s !== r.primary_industry_id);
+        const item: Company = {
+          id: r.id,
+          name: r.name || r.id,
+          ticker: r.ticker || '',
+          market: (r.market || 'TW') as Company['market'],
+          primary_industry_id: r.primary_industry_id,
+          secondary_industry_ids: Array.from(new Set(secIds)),
+          health_status: (r.health_status || 'normal') as Company['health_status'],
+          status_reason: r.status_reason || '',
+          status_updated_at: r.status_updated_at || new Date().toISOString().slice(0, 10),
+          financial_summary: r.financial_summary || '',
+          notes_md: r.notes_md || '',
+        };
+        next.companies = upsertById(next.companies, item);
+      } else if (table === 'product_lines') {
+        if (!r.company_id || !r.component_category_id) {
+          throw new Error('缺少必填欄位 company_id 或 component_category_id');
         }
-        upserted++;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        errors.push(`第 ${rowNum} 列 (${r.id || '無ID'}): ${msg}`);
+        const item: ProductLine = {
+          id: r.id,
+          company_id: r.company_id,
+          component_category_id: r.component_category_id,
+          name: r.name || r.id,
+          revenue_share_note: r.revenue_share_note || '',
+          notes_md: r.notes_md || '',
+        };
+        next.product_lines = upsertById(next.product_lines, item);
+      } else if (table === 'product_generations') {
+        if (!r.product_line_id) throw new Error('缺少必填欄位 product_line_id');
+        const tagsArr = (r.spec_tags || '')
+          .split('|')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const item: ProductGeneration = {
+          id: r.id,
+          product_line_id: r.product_line_id,
+          generation_name: r.generation_name || r.id,
+          generation_order: Number(r.generation_order || 1),
+          prev_generation_id: nullableStr(r.prev_generation_id),
+          spec_grade: r.spec_grade || '',
+          spec_tags: tagsArr,
+          lifecycle_status: (r.lifecycle_status || 'mass_production') as ProductGeneration['lifecycle_status'],
+          release_period: r.release_period || '',
+          notes_md: r.notes_md || '',
+        };
+        next.product_generations = upsertById(next.product_generations, item);
+      } else if (table === 'supply_edges') {
+        if (!r.from_product_gen_id || !r.to_product_gen_id) {
+          throw new Error('缺少必填欄位 from_product_gen_id 或 to_product_gen_id');
+        }
+        if (r.from_product_gen_id === r.to_product_gen_id) {
+          throw new Error('供給起點與終點不可相同');
+        }
+        const item: SupplyEdge = {
+          id: r.id,
+          from_product_gen_id: r.from_product_gen_id,
+          to_product_gen_id: r.to_product_gen_id,
+          status: (r.status || 'active') as SupplyEdge['status'],
+          supply_role: (r.supply_role || 'primary') as SupplyEdge['supply_role'],
+          share_pct: nullableNum(r.share_pct),
+          switching_difficulty: (r.switching_difficulty || 'medium') as SupplyEdge['switching_difficulty'],
+          qualification_months: nullableNum(r.qualification_months),
+          effective_from: r.effective_from || '',
+          effective_to: r.effective_to || '',
+          status_reason: r.status_reason || '',
+          confidence: (r.confidence || 'confirmed') as SupplyEdge['confidence'],
+          source_url: r.source_url || '',
+          source_note: r.source_note || '',
+          notes: r.notes || '',
+        };
+        next.supply_edges = upsertById(next.supply_edges, item);
       }
+      upserted++;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      errors.push(`第 ${rowNum} 列 (${r.id || '無ID'}): ${msg}`);
     }
-  });
+  }
 
-  run();
-  return { upserted, errors };
+  return { dataset: next, upserted, errors };
 }

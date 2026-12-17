@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "CatalogDataset": {
+      "title": "Public Supply Chain Catalog Dataset",
+      "description": "Server-managed baseline 13-industry supply chain dataset persisted in Firestore.",
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string",
+          "description": "Catalog schema/seed version identifier",
+          "maxLength": 40
+        },
+        "industries": {
+          "type": "array",
+          "description": "Top-level and sub-level industry nodes"
+        },
+        "component_categories": {
+          "type": "array",
+          "description": "Standard component categories for substitute matching"
+        },
+        "companies": {
+          "type": "array",
+          "description": "Companies with primary/secondary industries and health status"
+        },
+        "product_lines": {
+          "type": "array",
+          "description": "Company product lines mapped to component categories"
+        },
+        "product_generations": {
+          "type": "array",
+          "description": "Product generations with spec_grade and prev_generation_id"
+        },
+        "supply_edges": {
+          "type": "array",
+          "description": "Directed product-generation-to-product-generation supply edges"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO 8601 UTC timestamp of last update",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "version",
+        "industries",
+        "component_categories",
+        "companies",
+        "product_lines",
+        "product_generations",
+        "supply_edges",
+        "updatedAt"
+      ]
+    },
+    "UserWorkspace": {
+      "title": "User Supply Chain Workspace",
+      "description": "Owner-scoped full supply chain dataset synced across desktop, tablet, and mobile devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner",
+          "maxLength": 128
+        },
+        "ownerEmail": {
+          "type": "string",
+          "description": "Verified email address of the workspace owner",
+          "maxLength": 200
+        },
+        "version": {
+          "type": "string",
+          "description": "Dataset seed version",
+          "maxLength": 40
+        },
+        "industries": {
+          "type": "array",
+          "description": "User's customized industries"
+        },
+        "component_categories": {
+          "type": "array",
+          "description": "User's customized component categories"
+        },
+        "companies": {
+          "type": "array",
+          "description": "User's customized companies"
+        },
+        "product_lines": {
+          "type": "array",
+          "description": "User's customized product lines"
+        },
+        "product_generations": {
+          "type": "array",
+          "description": "User's customized product generations"
+        },
+        "supply_edges": {
+          "type": "array",
+          "description": "User's customized supply edges"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO 8601 UTC creation timestamp",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO 8601 UTC last-modified timestamp",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "ownerId",
+        "version",
+        "industries",
+        "component_categories",
+        "companies",
+        "product_lines",
+        "product_generations",
+        "supply_edges",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedAnalysis": {
+      "title": "Saved Supply Chain Analysis Bookmark",
+      "description": "Owner-scoped saved disruption scenario or dynamic tier view synced directly via the Web SDK.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the bookmark creator",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable name for the saved analysis view",
+          "maxLength": 120
+        },
+        "kind": {
+          "type": "string",
+          "description": "Analysis bookmark type: disruption or tier",
+          "pattern": "^(disruption|tier)$",
+          "maxLength": 20
+        },
+        "targetType": {
+          "type": "string",
+          "description": "Optional target type for tier bookmarks (company or generation)",
+          "pattern": "^(|company|generation)$",
+          "maxLength": 20
+        },
+        "targetId": {
+          "type": "string",
+          "description": "Optional target entity ID for tier bookmarks",
+          "maxLength": 100
+        },
+        "companyIds": {
+          "type": "array",
+          "description": "Disrupted company IDs for disruption bookmarks"
+        },
+        "genIds": {
+          "type": "array",
+          "description": "Disrupted product generation IDs for disruption bookmarks"
+        },
+        "filterIndustryId": {
+          "type": "string",
+          "description": "Optional active industry filter ID",
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "description": "Short analyst note for this saved view",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO 8601 UTC creation timestamp",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO 8601 UTC update timestamp",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "kind",
+        "targetType",
+        "targetId",
+        "companyIds",
+        "genIds",
+        "filterIndustryId",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/catalog_datasets/{datasetId}": {
+      "schema": "CatalogDataset",
+      "description": "Server-owned baseline supply chain catalog dataset"
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": "UserWorkspace",
+      "description": "Owner-scoped personal supply chain workspace (workspaceId == ownerId)"
+    },
+    "/saved_analyses/{analysisId}": {
+      "schema": "SavedAnalysis",
+      "description": "Owner-scoped saved disruption scenarios and dynamic tier bookmarks"
+    }
+  }
+}
