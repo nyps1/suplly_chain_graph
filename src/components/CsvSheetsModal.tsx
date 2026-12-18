@@ -4,6 +4,7 @@ import { api } from '../api/client';
 
 interface CsvSheetsModalProps {
   open: boolean;
+  initialMode?: 'export' | 'import';
   onClose: () => void;
   onImported: () => Promise<void>;
   onEnsureSignedIn?: () => Promise<boolean>;
@@ -54,8 +55,14 @@ function csvToTsv(csv: string): string {
   return rows.map((r) => r.map((c) => c.replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
 }
 
-export function CsvSheetsModal({ open, onClose, onImported, onEnsureSignedIn }: CsvSheetsModalProps) {
-  const [mode, setMode] = useState<'export' | 'import'>('export');
+export function CsvSheetsModal({
+  open,
+  initialMode = 'export',
+  onClose,
+  onImported,
+  onEnsureSignedIn,
+}: CsvSheetsModalProps) {
+  const [mode, setMode] = useState<'export' | 'import'>(initialMode);
   const [selectedTable, setSelectedTable] = useState('supply_edges');
   const [bundle, setBundle] = useState<Record<string, string>>({});
   const [jsonBackup, setJsonBackup] = useState<unknown>(null);

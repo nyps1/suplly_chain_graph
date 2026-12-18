@@ -1,8 +1,10 @@
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Bookmark,
   Building2,
+  ChevronRight,
   Crosshair,
   ExternalLink,
   Flame,
@@ -17,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { marked } from 'marked';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   Company,
   CompanyHealthStatus,
@@ -54,6 +56,8 @@ interface InspectorPanelProps {
   activeTab: 'detail' | 'simulator';
   onTabChange: (tab: 'detail' | 'simulator') => void;
   onSelect: (target: SelectionTarget) => void;
+  backLabel: string | null;
+  onGoBack: () => void;
   tierResult: TierResult | null;
   onRunTier: (targetType: 'company' | 'generation', targetId: string) => void;
   onClearTier: () => void;
@@ -104,6 +108,8 @@ export function InspectorPanel(props: InspectorPanelProps) {
     activeTab,
     onTabChange,
     onSelect,
+    backLabel,
+    onGoBack,
     tierResult,
     onRunTier,
     onClearTier,
@@ -122,6 +128,14 @@ export function InspectorPanel(props: InspectorPanelProps) {
   } = props;
 
   const [simSearch, setSimSearch] = useState('');
+  const scrollWrapRef = useRef<HTMLDivElement | null>(null);
+
+  // Reset scroll to top cleanly when stepping forward/backward between pages
+  useEffect(() => {
+    if (scrollWrapRef.current) {
+      scrollWrapRef.current.scrollTop = 0;
+    }
+  }, [selection, activeTab]);
 
   const lookups = useMemo(() => {
     const indById = new Map(dataset.industries.map((i) => [i.id, i]));
@@ -226,6 +240,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
                   <span className={`scg-health-dot dot-${c.health_status}`} />
                   <span className="scg-list-item-main">{c.name}</span>
                   {c.ticker && <span className="scg-ticker">{c.ticker}</span>}
+                  <ChevronRight size={14} className="scg-muted-icon" />
                 </button>
               ))}
             </div>
@@ -246,6 +261,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
                   <Building2 size={13} className="scg-muted-icon" />
                   <span className="scg-list-item-main">{c.name}</span>
                   <span className="scg-tag-xs">{lookups.indById.get(c.primary_industry_id)?.name}</span>
+                  <ChevronRight size={14} className="scg-muted-icon" />
                 </button>
               ))}
             </div>
@@ -430,6 +446,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
                           <span className={`scg-lifecycle-dot lc-${g.lifecycle_status}`}>
                             {LIFECYCLE_LABELS[g.lifecycle_status]}
                           </span>
+                          <ChevronRight size={13} className="scg-muted-icon" />
                         </button>
                       ))}
                       {gens.length === 0 && (
@@ -1123,6 +1140,91 @@ export function InspectorPanel(props: InspectorPanelProps) {
     );
   };
 
+  // Build hierarchical breadcrumb trail for page-by-page navigation (Industry > Sub-Industry > Company > Product Gen)
+  const pageNavigation = useMemo(() => {
+    if (!selection) return null;
+
+    type CrumbItem = {
+      key: string;
+      label: string;
+      target: SelectionTarget;
+      isCurrent?: boolean;
+    };
+
+    const crumbs: CrumbItem[] = [];
+    let levelBadge = '詳情';
+
+    const pushIndustryAncestors = (indId: string, markLastCurrent: boolean) => {
+      const ind = lookups.indById.get(indId);
+      if (!ind) return;
+      if (ind.parent_industry_id) {
+        const parent = lookups.indById.get(ind.parent_industry_id);
+        if (parent) {
+          crumbs.push({
+            key: `ind:${parent.id}`,
+            label: parent.name,
+            target: { type: 'industry', id: parent.id },
+          });
+        }
+      }
+      crumbs.push({
+        key: `ind:${ind.id}`,
+        label: ind.name,
+        target: { type: 'industry', id: ind.id },
+        isCurrent: markLastCurrent,
+      });
+    };
+
+    if (selection.type === 'industry') {
+      const ind = lookups.indById.get(selection.id);
+      levelBadge = ind?.parent_industry_id ? '次產業' : '大產業';
+      pushIndustryAncestors(selection.id, true);
+    } else if (selection.type === 'company') {
+      levelBadge = '公司';
+      const co = lookups.coById.get(selection.id);
+      if (co) {
+        pushIndustryAncestors(co.primary_industry_id, false);
+        crumbs.push({
+          key: `co:${co.id}`,
+          label: co.name,
+          target: { type: 'company', id: co.id },
+          isCurrent: true,
+        });
+      }
+    } else if (selection.type === 'generation') {
+      levelBadge = '產品世代';
+      const gen = lookups.pgById.get(selection.id);
+      const pl = gen ? lookups.plById.get(gen.product_line_id) : undefined;
+      const co = pl ? lookups.coById.get(pl.company_id) : undefined;
+      if (co) {
+        pushIndustryAncestors(co.primary_industry_id, false);
+        crumbs.push({
+          key: `co:${co.id}`,
+          label: co.name,
+          target: { type: 'company', id: co.id },
+        });
+      }
+      if (gen) {
+        crumbs.push({
+          key: `gen:${gen.id}`,
+          label: gen.generation_name,
+          target: { type: 'generation', id: gen.id },
+          isCurrent: true,
+        });
+      }
+    } else {
+      levelBadge = '供給連線';
+      crumbs.push({
+        key: `edge:${selection.edgeId}`,
+        label: '供給明細',
+        target: selection,
+        isCurrent: true,
+      });
+    }
+
+    return { crumbs, levelBadge };
+  }, [selection, lookups]);
+
   return (
     <aside className="scg-inspector" aria-label="節點詳情與斷鏈模擬面板">
       <div className="scg-inspector-tabs">
@@ -1157,98 +1259,142 @@ export function InspectorPanel(props: InspectorPanelProps) {
         )}
       </div>
 
-      {activeTab === 'simulator' ? (
-        renderSimulatorTab()
-      ) : !selection ? (
-        <div className="scg-inspector-empty">
-          <h3>點選畫布上任一節點或連線</h3>
-          <p>
-            你可以展開<strong>大產業框 ⊃ 次產業框 ⊃ 公司框 ⊃ 產品世代</strong>，或點擊任一節點查看：
-          </p>
-          <ul>
-            <li><strong>動態上下游 Tier 分級</strong>：選定任一產品世代（如鴻海 GB200），即時計算跨產業 Tier 1 / 2 / 3。</li>
-            <li><strong>歷代供應鏈比對</strong>：比對前一代與這一代（如 H100 vs GB200）誰新增、誰升級、誰退場。</li>
-            <li><strong>多裝置即時同步</strong>：使用 Google 帳號登入後，你新增修改的供應鏈與分析書籤將在手機、平板與電腦同步。</li>
-          </ul>
-          <div className="scg-quick-start-box">
-            <span className="scg-meta-label">快速導覽範例（13 大產業全收錄）：</span>
+      {/* Page-by-page Back button & hierarchical breadcrumb bar */}
+      {activeTab === 'detail' && selection && pageNavigation && (
+        <div className="scg-page-nav" aria-label="階層頁面導覽">
+          <div className="scg-page-nav-top">
             <button
               type="button"
-              className="scg-btn scg-btn-secondary scg-btn-sm"
-              onClick={() => {
-                onSelect({ type: 'generation', id: 'pg_foxconn_gb200' });
-                onRunTier('generation', 'pg_foxconn_gb200');
-              }}
+              id="btn-inspector-back"
+              className="scg-page-back-btn"
+              onClick={onGoBack}
+              title={backLabel ? `返回「${backLabel}」` : '返回上一頁'}
             >
-              <Crosshair size={13} />
-              檢視「鴻海 GB200」動態 Tier 分級
+              <ArrowLeft size={14} />
+              <span className="scg-page-back-label">
+                返回{backLabel ? ` ${backLabel}` : ''}
+              </span>
             </button>
-            <button
-              type="button"
-              className="scg-btn scg-btn-secondary scg-btn-sm"
-              onClick={() => {
-                onSelect({ type: 'generation', id: 'pg_yulon_n7' });
-                onRunTier('generation', 'pg_yulon_n7');
-              }}
-            >
-              <Crosshair size={13} />
-              檢視「裕隆電動車」跨 7 產業動態 Tier
-            </button>
-            <button
-              type="button"
-              className="scg-btn scg-btn-danger-outline scg-btn-sm"
-              onClick={() => {
-                onApplySimPreset(['co_tg'], []);
-                onTabChange('simulator');
-              }}
-            >
-              <Flame size={13} />
-              模擬「台玻 Low-Dk2」跨產業斷鏈影響
-            </button>
+            <span className="scg-page-level-pill">{pageNavigation.levelBadge}</span>
           </div>
 
-          {props.savedAnalyses.length > 0 && (
-            <div className="scg-quick-start-box" style={{ marginTop: 12 }}>
-              <span className="scg-meta-label">
-                <Bookmark size={12} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-                我的跨裝置分析書籤 ({props.savedAnalyses.length})
-              </span>
-              <div className="scg-bookmark-list">
-                {props.savedAnalyses.map((bm) => (
-                  <div key={bm.id} className="scg-bookmark-row">
+          {pageNavigation.crumbs.length > 1 && (
+            <nav className="scg-page-crumbs" aria-label="目前位置">
+              {pageNavigation.crumbs.map((crumb, idx) => (
+                <span key={crumb.key} className="scg-page-crumb-wrap">
+                  {idx > 0 && <ChevronRight size={12} className="scg-crumb-sep" />}
+                  {crumb.isCurrent ? (
+                    <span className="scg-page-crumb-current">{crumb.label}</span>
+                  ) : (
                     <button
                       type="button"
-                      className="scg-bookmark-open"
-                      onClick={() => props.onApplyBookmark(bm)}
+                      className="scg-page-crumb-link"
+                      onClick={() => onSelect(crumb.target)}
                     >
-                      <span className="scg-bookmark-title">{bm.title}</span>
-                      <span className="scg-bookmark-kind">
-                        {bm.kind === 'tier' ? '動態 Tier' : '斷鏈模擬'}
-                      </span>
+                      {crumb.label}
                     </button>
-                    <button
-                      type="button"
-                      className="scg-btn-icon is-danger"
-                      title="刪除書籤"
-                      onClick={() => props.onDeleteBookmark(bm.id)}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
+                  )}
+                </span>
+              ))}
+            </nav>
           )}
         </div>
-      ) : selection.type === 'industry' ? (
-        renderIndustryDetail(selection.id)
-      ) : selection.type === 'company' ? (
-        renderCompanyDetail(selection.id)
-      ) : selection.type === 'generation' ? (
-        renderGenerationDetail(selection.id)
-      ) : (
-        renderEdgeDetail(selection.underlyingEdgeIds)
       )}
+
+      <div ref={scrollWrapRef} className="scg-inspector-scroll">
+        {activeTab === 'simulator' ? (
+          renderSimulatorTab()
+        ) : !selection ? (
+          <div className="scg-inspector-empty">
+            <h3>點選畫布上任一節點或連線</h3>
+            <p>
+              你可以展開<strong>大產業框 ⊃ 次產業框 ⊃ 公司框 ⊃ 產品世代</strong>，或點擊任一節點查看：
+            </p>
+            <ul>
+              <li><strong>動態上下游 Tier 分級</strong>：選定任一產品世代（如鴻海 GB200），即時計算跨產業 Tier 1 / 2 / 3。</li>
+              <li><strong>歷代供應鏈比對</strong>：比對前一代與這一代（如 H100 vs GB200）誰新增、誰升級、誰退場。</li>
+              <li><strong>多裝置即時同步</strong>：使用 Google 帳號登入後，你新增修改的供應鏈與分析書籤將在手機、平板與電腦同步。</li>
+            </ul>
+            <div className="scg-quick-start-box">
+              <span className="scg-meta-label">快速導覽範例（13 大產業全收錄）：</span>
+              <button
+                type="button"
+                className="scg-btn scg-btn-secondary scg-btn-sm"
+                onClick={() => {
+                  onSelect({ type: 'generation', id: 'pg_foxconn_gb200' });
+                  onRunTier('generation', 'pg_foxconn_gb200');
+                }}
+              >
+                <Crosshair size={13} />
+                檢視「鴻海 GB200」動態 Tier 分級
+              </button>
+              <button
+                type="button"
+                className="scg-btn scg-btn-secondary scg-btn-sm"
+                onClick={() => {
+                  onSelect({ type: 'generation', id: 'pg_yulon_n7' });
+                  onRunTier('generation', 'pg_yulon_n7');
+                }}
+              >
+                <Crosshair size={13} />
+                檢視「裕隆電動車」跨 7 產業動態 Tier
+              </button>
+              <button
+                type="button"
+                className="scg-btn scg-btn-danger-outline scg-btn-sm"
+                onClick={() => {
+                  onApplySimPreset(['co_tg'], []);
+                  onTabChange('simulator');
+                }}
+              >
+                <Flame size={13} />
+                模擬「台玻 Low-Dk2」跨產業斷鏈影響
+              </button>
+            </div>
+
+            {props.savedAnalyses.length > 0 && (
+              <div className="scg-quick-start-box" style={{ marginTop: 12 }}>
+                <span className="scg-meta-label">
+                  <Bookmark size={12} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                  我的跨裝置分析書籤 ({props.savedAnalyses.length})
+                </span>
+                <div className="scg-bookmark-list">
+                  {props.savedAnalyses.map((bm) => (
+                    <div key={bm.id} className="scg-bookmark-row">
+                      <button
+                        type="button"
+                        className="scg-bookmark-open"
+                        onClick={() => props.onApplyBookmark(bm)}
+                      >
+                        <span className="scg-bookmark-title">{bm.title}</span>
+                        <span className="scg-bookmark-kind">
+                          {bm.kind === 'tier' ? '動態 Tier' : '斷鏈模擬'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="scg-btn-icon is-danger"
+                        title="刪除書籤"
+                        onClick={() => props.onDeleteBookmark(bm.id)}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : selection.type === 'industry' ? (
+          renderIndustryDetail(selection.id)
+        ) : selection.type === 'company' ? (
+          renderCompanyDetail(selection.id)
+        ) : selection.type === 'generation' ? (
+          renderGenerationDetail(selection.id)
+        ) : (
+          renderEdgeDetail(selection.underlyingEdgeIds)
+        )}
+      </div>
     </aside>
   );
 }

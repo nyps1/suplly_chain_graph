@@ -15,6 +15,7 @@ import {
   Building2,
   Crosshair,
   Database,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
@@ -28,10 +29,10 @@ import {
   LogOut,
   Maximize2,
   PanelRightOpen,
-  Plus,
   RotateCcw,
   Search,
   Sparkles,
+  Upload,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -84,6 +85,12 @@ const EMPTY_DATASET: FullGraphDataset = {
   supply_edges: [],
 };
 
+function selectionKey(target: SelectionTarget): string {
+  if (!target) return 'root';
+  if (target.type === 'edge') return `edge:${target.edgeId}`;
+  return `${target.type}:${target.id}`;
+}
+
 function useIsCompactViewport(): boolean {
   const [compact, setCompact] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 900 : false,
@@ -124,8 +131,9 @@ function SupplyChainWorkbench() {
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
   const hoverClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Selection & Inspector (mobile defaults closed so the full canvas is visible immediately)
+  // Selection, page-by-page history & Inspector (mobile defaults closed so the full canvas is visible immediately)
   const [selection, setSelection] = useState<SelectionTarget>(null);
+  const [selectionHistory, setSelectionHistory] = useState<SelectionTarget[]>([]);
   const [inspectorOpen, setInspectorOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 900 : true,
   );
@@ -139,10 +147,14 @@ function SupplyChainWorkbench() {
   const [includeRealDisruptions, setIncludeRealDisruptions] = useState(true);
   const [disruptionResult, setDisruptionResult] = useState<DisruptionSimulationResult | null>(null);
 
-  // Modals & Dropdowns
+  // Modals & Single Top-Bar Menu Popover
   const [editorModal, setEditorModal] = useState<EditorModalState>(null);
-  const [createMenuOpen, setCreateMenuOpen] = useState(false);
-  const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+  const toolsMenuRef = useRef<HTMLDivElement | null>(null);
+  const [csvModalState, setCsvModalState] = useState<{ open: boolean; mode: 'export' | 'import' }>({
+    open: false,
+    mode: 'export',
+  });
   const [schemaModalOpen, setSchemaModalOpen] = useState(false);
 
   const showToast = useCallback((text: string, kind: 'ok' | 'err' = 'ok') => {
@@ -662,18 +674,111 @@ function SupplyChainWorkbench() {
     };
   }, []);
 
-  // Press Escape to clear active selection/edge focus when no modal is open
+  const navigateToSelection = useCallback(
+    (next: SelectionTarget, opts?: { resetHistory?: boolean }) => {
+      if (next === null) {
+        setSelection(null);
+        setSelectionHistory([]);
+        return;
+      }
+      setSelection((prev) => {
+        if (selectionKey(prev) === selectionKey(next)) return prev;
+        if (opts?.resetHistory) {
+          setSelectionHistory([]);
+        } else if (prev !== null) {
+          setSelectionHistory((hist) => [...hist.slice(-39), prev]);
+        }
+        return next;
+      });
+      if (next.type === 'generation') {
+        const g = dataset.product_generations.find((x) => x.id === next.id);
+        const pl = g ? dataset.product_lines.find((l) => l.id === g.product_line_id) : undefined;
+        if (pl) ensureCompanyExpanded([pl.company_id]);
+      }
+    },
+    [dataset, ensureCompanyExpanded],
+  );
+
+  // Resolve the exact page to go back to (prefers browsing history, falls back to natural hierarchy)
+  const backTarget = useMemo<SelectionTarget>(() => {
+    if (!selection) return null;
+    if (selectionHistory.length > 0) {
+      return selectionHistory[selectionHistory.length - 1];
+    }
+    if (selection.type === 'generation') {
+      const g = dataset.product_generations.find((x) => x.id === selection.id);
+      const pl = g ? dataset.product_lines.find((l) => l.id === g.product_line_id) : undefined;
+      if (pl) return { type: 'company', id: pl.company_id };
+    } else if (selection.type === 'company') {
+      const co = dataset.companies.find((c) => c.id === selection.id);
+      if (co) return { type: 'industry', id: co.primary_industry_id };
+    } else if (selection.type === 'industry') {
+      const ind = dataset.industries.find((i) => i.id === selection.id);
+      if (ind?.parent_industry_id) return { type: 'industry', id: ind.parent_industry_id };
+    }
+    return null;
+  }, [selection, selectionHistory, dataset]);
+
+  const backLabel = useMemo<string | null>(() => {
+    if (!selection) return null;
+    if (!backTarget) return '總覽';
+    if (backTarget.type === 'industry') {
+      return dataset.industries.find((i) => i.id === backTarget.id)?.name ?? '產業';
+    }
+    if (backTarget.type === 'company') {
+      return dataset.companies.find((c) => c.id === backTarget.id)?.name ?? '公司';
+    }
+    if (backTarget.type === 'generation') {
+      return dataset.product_generations.find((g) => g.id === backTarget.id)?.generation_name ?? '產品世代';
+    }
+    return '供給連線';
+  }, [selection, backTarget, dataset]);
+
+  const handleNavigateBack = useCallback(() => {
+    setInspectorTab('detail');
+    if (selectionHistory.length > 0) {
+      const prev = selectionHistory[selectionHistory.length - 1];
+      setSelectionHistory((hist) => hist.slice(0, -1));
+      setSelection(prev);
+      if (prev?.type === 'generation') {
+        const g = dataset.product_generations.find((x) => x.id === prev.id);
+        const pl = g ? dataset.product_lines.find((l) => l.id === g.product_line_id) : undefined;
+        if (pl) ensureCompanyExpanded([pl.company_id]);
+      }
+      return;
+    }
+    setSelection(backTarget);
+  }, [selectionHistory, backTarget, dataset, ensureCompanyExpanded]);
+
+  // Close top-bar tools popover when tapping or clicking outside
+  useEffect(() => {
+    if (!toolsMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (toolsMenuRef.current && !toolsMenuRef.current.contains(e.target as Node)) {
+        setToolsMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [toolsMenuOpen]);
+
+  // Press Escape to close menu or clear active selection/edge focus when no modal is open
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !editorModal && !csvModalOpen && !schemaModalOpen) {
-        setSelection(null);
+      if (e.key !== 'Escape') return;
+      if (toolsMenuOpen) {
+        setToolsMenuOpen(false);
+        return;
+      }
+      if (!editorModal && !csvModalState.open && !schemaModalOpen) {
+        navigateToSelection(null);
         setHoveredNodeId(null);
         setHoveredEdgeId(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editorModal, csvModalOpen, schemaModalOpen]);
+  }, [toolsMenuOpen, editorModal, csvModalState.open, schemaModalOpen, navigateToSelection]);
 
   const handleNodeMouseEnter: NodeMouseHandler<AppGraphNode> = useCallback(
     (_e, node) => {
@@ -712,18 +817,18 @@ function SupplyChainWorkbench() {
       const alreadySelected = selectedNodeId === node.id;
       setInspectorTab('detail');
       if (node.id.startsWith('ind:')) {
-        setSelection({ type: 'industry', id: node.id.slice(4) });
+        navigateToSelection({ type: 'industry', id: node.id.slice(4) });
       } else if (node.id.startsWith('co:')) {
-        setSelection({ type: 'company', id: node.id.slice(3) });
+        navigateToSelection({ type: 'company', id: node.id.slice(3) });
       } else if (node.id.startsWith('gen:')) {
-        setSelection({ type: 'generation', id: node.id.slice(4) });
+        navigateToSelection({ type: 'generation', id: node.id.slice(4) });
       }
       // On desktop, open side inspector immediately; on mobile, 1st tap traces connections cleanly & 2nd tap opens drawer
       if (!isCompact || alreadySelected) {
         setInspectorOpen(true);
       }
     },
-    [isCompact, selectedNodeId],
+    [isCompact, selectedNodeId, navigateToSelection],
   );
 
   const handleEdgeClick: EdgeMouseHandler<AppGraphEdge> = useCallback(
@@ -731,7 +836,7 @@ function SupplyChainWorkbench() {
       const alreadySelected = selectedEdgeId === edge.id;
       const d = edge.data as AggregatedEdgeData | undefined;
       setInspectorTab('detail');
-      setSelection({
+      navigateToSelection({
         type: 'edge',
         edgeId: edge.id,
         underlyingEdgeIds: d?.underlyingEdgeIds ?? [edge.id],
@@ -740,7 +845,7 @@ function SupplyChainWorkbench() {
         setInspectorOpen(true);
       }
     },
-    [isCompact, selectedEdgeId],
+    [isCompact, selectedEdgeId, navigateToSelection],
   );
 
   // Drag from product generation handle -> open pre-filled Supply Edge modal!
@@ -783,7 +888,7 @@ function SupplyChainWorkbench() {
     if (!user) return;
     try {
       await api.deleteIndustry(ind.id);
-      setSelection(null);
+      navigateToSelection(null);
       showToast(`已刪除產業「${ind.name}」`);
       await loadGraph();
     } catch (err) {
@@ -812,7 +917,7 @@ function SupplyChainWorkbench() {
       showToast('已更新公司資料並跨裝置同步');
     } else {
       const created = await api.createCompany(data);
-      setSelection({ type: 'company', id: created.id });
+      navigateToSelection({ type: 'company', id: created.id });
       showToast(`已新增公司「${created.name}」並跨裝置同步`);
     }
     await loadGraph();
@@ -823,7 +928,7 @@ function SupplyChainWorkbench() {
     const user = await ensureSignedIn();
     if (!user) return;
     await api.deleteCompany(comp.id);
-    setSelection(null);
+    navigateToSelection(null);
     showToast(`已刪除公司「${comp.name}」`);
     await loadGraph();
   };
@@ -870,7 +975,7 @@ function SupplyChainWorkbench() {
       showToast('已更新產品世代');
     } else {
       const created = await api.createProductGen(data);
-      setSelection({ type: 'generation', id: created.id });
+      navigateToSelection({ type: 'generation', id: created.id });
       const pl = dataset.product_lines.find((l) => l.id === created.product_line_id);
       if (pl) ensureCompanyExpanded([pl.company_id]);
       showToast(`已新增產品世代「${created.generation_name}」`);
@@ -883,7 +988,7 @@ function SupplyChainWorkbench() {
     const user = await ensureSignedIn();
     if (!user) return;
     await api.deleteProductGen(gen.id);
-    setSelection(null);
+    navigateToSelection(null);
     showToast(`已刪除世代「${gen.generation_name}」`);
     await loadGraph();
   };
@@ -896,7 +1001,7 @@ function SupplyChainWorkbench() {
       showToast('已更新供給連線');
     } else {
       const created = await api.createSupplyEdge(data);
-      setSelection({ type: 'edge', edgeId: created.id, underlyingEdgeIds: [created.id] });
+      navigateToSelection({ type: 'edge', edgeId: created.id, underlyingEdgeIds: [created.id] });
       showToast('已建立產品世代供給關係');
     }
     await loadGraph();
@@ -907,7 +1012,7 @@ function SupplyChainWorkbench() {
     const user = await ensureSignedIn();
     if (!user) return;
     await api.deleteSupplyEdge(edge.id);
-    setSelection(null);
+    navigateToSelection(null);
     showToast('已刪除供給連線');
     await loadGraph();
   };
@@ -922,7 +1027,7 @@ function SupplyChainWorkbench() {
     setDataset(res.dataset);
     setTierResult(null);
     handleClearSimulation();
-    setSelection(null);
+    navigateToSelection(null);
     setFilterIndustryId('');
     setExpandedIds(new Set());
     showToast('已重設為預設 13 大產業圖譜');
@@ -947,22 +1052,16 @@ function SupplyChainWorkbench() {
 
   return (
     <div className="scg-app">
-      {/* Top Command Bar */}
+      {/* Minimal Top Bar: Brand + Search + Industry Select + Single Sheets/Tools Icon */}
       <header className="scg-topbar">
         <div className="scg-brand">
           <div className="scg-brand-mark" aria-hidden="true">
             <GitBranch size={17} />
           </div>
-          <div className="scg-brand-copy">
-            <h1 className="scg-app-title">Supply Chain Graph</h1>
-            <div className="scg-app-subtitle">
-              {topIndustries.length} 產業 · {dataset.companies.length} 公司 ·{' '}
-              {dataset.product_generations.length} 世代 · {dataset.supply_edges.length} 連線
-            </div>
-          </div>
+          <h1 className="scg-app-title">Supply Chain Graph</h1>
         </div>
 
-        {/* Search & Filters */}
+        {/* Search & Industry Dropdown */}
         <div className="scg-toolbar-center">
           <div className="scg-search-box">
             <Search size={14} className="scg-search-icon" />
@@ -989,7 +1088,7 @@ function SupplyChainWorkbench() {
             onChange={(e) => handleFilterIndustryChange(e.target.value)}
           >
             <option value="">
-              全部產業 ({topIndustries.length} 大類 / {dataset.companies.length} 家)
+              全部產業 ({topIndustries.length} 大類)
             </option>
             {dataset.industries
               .filter((i) => !i.parent_industry_id)
@@ -1008,192 +1107,245 @@ function SupplyChainWorkbench() {
                   )),
               ])}
           </select>
-
-          <div className="scg-depth-group" role="group" aria-label="展開層級預設">
-            <button
-              type="button"
-              id="btn-depth-industries"
-              className="scg-depth-btn"
-              onClick={() => setDepthPreset('industries')}
-              title="全部收合：僅顯示宏觀大產業與跨產業彙總流向"
-            >
-              大產業總覽
-            </button>
-            <button
-              type="button"
-              id="btn-depth-companies"
-              className="scg-depth-btn"
-              onClick={() => setDepthPreset('companies')}
-              title="展開大產業與次產業，顯示所有公司"
-            >
-              展開至公司
-            </button>
-            <button
-              type="button"
-              id="btn-depth-generations"
-              className="scg-depth-btn"
-              onClick={() => setDepthPreset('generations')}
-              title="全展開至每一代產品節點"
-            >
-              展開至世代
-            </button>
-          </div>
         </div>
 
-        {/* Right Controls */}
-        <div className="scg-toolbar-right">
-          <button
-            type="button"
-            id="btn-open-simulator"
-            className={`scg-btn scg-btn-sm ${disruptionResult ? 'scg-btn-danger' : 'scg-btn-danger-outline'}`}
-            onClick={() => {
-              setInspectorOpen(true);
-              setInspectorTab('simulator');
-            }}
-          >
-            <Flame size={14} />
-            <span className="scg-hide-xs">斷鏈模擬</span>
-            {simCompanyIds.length + simGenIds.length > 0 && (
-              <span className="scg-btn-count">{simCompanyIds.length + simGenIds.length}</span>
-            )}
-          </button>
-
+        {/* Single Icon Trigger for Sheets Features & Workbench Tools */}
+        <div className="scg-toolbar-right" ref={toolsMenuRef}>
           <div className="scg-dropdown-wrap">
             <button
               type="button"
-              id="btn-add-menu"
-              className="scg-btn scg-btn-primary scg-btn-sm"
-              onClick={() => setCreateMenuOpen((o) => !o)}
+              id="btn-tools-menu"
+              className={`scg-btn-icon scg-topbar-menu-btn ${toolsMenuOpen ? 'is-open' : ''}`}
+              aria-label="Sheets 與工具選單"
+              aria-expanded={toolsMenuOpen}
+              title="Google Sheets 匯入匯出與功能選單"
+              onClick={() => setToolsMenuOpen((o) => !o)}
             >
-              <Plus size={14} />
-              <span className="scg-hide-sm">新增</span>
+              <FileSpreadsheet size={16} />
+              {(currentUser || simCompanyIds.length + simGenIds.length > 0) && (
+                <span
+                  className={`scg-menu-badge-dot ${
+                    simCompanyIds.length + simGenIds.length > 0 ? 'is-danger' : 'is-synced'
+                  }`}
+                />
+              )}
             </button>
-            {createMenuOpen && (
-              <div className="scg-dropdown-menu" onMouseLeave={() => setCreateMenuOpen(false)}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreateMenuOpen(false);
-                    setEditorModal({ kind: 'industry' });
-                  }}
-                >
-                  <FolderTree size={14} />
-                  新增產業／次產業框
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreateMenuOpen(false);
-                    setEditorModal({ kind: 'category' });
-                  }}
-                >
-                  <Layers size={14} />
-                  新增標準零組件品類
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreateMenuOpen(false);
-                    setEditorModal({ kind: 'company' });
-                  }}
-                >
-                  <Building2 size={14} />
-                  新增公司
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreateMenuOpen(false);
-                    setEditorModal({ kind: 'product_line' });
-                  }}
-                >
-                  <Sparkles size={14} />
-                  新增公司產品線
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreateMenuOpen(false);
-                    setEditorModal({ kind: 'product_gen' });
-                  }}
-                >
-                  <GitBranch size={14} />
-                  新增產品世代
-                </button>
-                <div className="scg-dropdown-divider" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreateMenuOpen(false);
-                    setEditorModal({ kind: 'supply_edge' });
-                  }}
-                >
-                  <Link2 size={14} />
-                  新增供給連線（世代→世代）
-                </button>
+
+            {toolsMenuOpen && (
+              <div className="scg-hub-menu" role="menu">
+                {/* Section 1: Google Sheets / CSV Features */}
+                <div className="scg-hub-section">
+                  <div className="scg-hub-section-title">Google Sheets / CSV 功能</div>
+                  <button
+                    type="button"
+                    id="btn-sheets-export"
+                    className="scg-hub-item scg-hub-item-primary"
+                    onClick={() => {
+                      setToolsMenuOpen(false);
+                      setCsvModalState({ open: true, mode: 'export' });
+                    }}
+                  >
+                    <Download size={14} />
+                    <span>匯出至 Google Sheets / CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-sheets-import"
+                    className="scg-hub-item"
+                    onClick={() => {
+                      setToolsMenuOpen(false);
+                      setCsvModalState({ open: true, mode: 'import' });
+                    }}
+                  >
+                    <Upload size={14} />
+                    <span>從 Google Sheets / CSV 匯入</span>
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-schema-modal"
+                    className="scg-hub-item"
+                    onClick={() => {
+                      setToolsMenuOpen(false);
+                      setSchemaModalOpen(true);
+                    }}
+                  >
+                    <Database size={14} />
+                    <span>檢視資料表結構（6 張核心表）</span>
+                  </button>
+                </div>
+
+                {/* Section 2: Canvas Expansion Presets */}
+                <div className="scg-hub-section">
+                  <div className="scg-hub-section-title">畫布展開層級</div>
+                  <div className="scg-hub-depth-row">
+                    <button
+                      type="button"
+                      id="btn-depth-industries"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        setDepthPreset('industries');
+                      }}
+                    >
+                      大產業總覽
+                    </button>
+                    <button
+                      type="button"
+                      id="btn-depth-companies"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        setDepthPreset('companies');
+                      }}
+                    >
+                      展開至公司
+                    </button>
+                    <button
+                      type="button"
+                      id="btn-depth-generations"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        setDepthPreset('generations');
+                      }}
+                    >
+                      展開至世代
+                    </button>
+                  </div>
+                </div>
+
+                {/* Section 3: Analysis, Inspector & Create Entities */}
+                <div className="scg-hub-section">
+                  <div className="scg-hub-section-title">分析與編輯工具</div>
+                  <button
+                    type="button"
+                    id="btn-open-simulator"
+                    className="scg-hub-item"
+                    onClick={() => {
+                      setToolsMenuOpen(false);
+                      setInspectorOpen(true);
+                      setInspectorTab('simulator');
+                    }}
+                  >
+                    <Flame size={14} className="scg-danger-icon" />
+                    <span>斷鏈風險模擬</span>
+                    {simCompanyIds.length + simGenIds.length > 0 && (
+                      <span className="scg-hub-pill-danger">
+                        {simCompanyIds.length + simGenIds.length}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="scg-hub-item"
+                    onClick={() => {
+                      setToolsMenuOpen(false);
+                      setInspectorOpen((o) => !o);
+                    }}
+                  >
+                    <PanelRightOpen size={14} />
+                    <span>{inspectorOpen ? '收合詳情側邊欄' : '開啟詳情與研究面板'}</span>
+                  </button>
+
+                  <div className="scg-hub-add-grid">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        setEditorModal({ kind: 'industry' });
+                      }}
+                    >
+                      <FolderTree size={13} />
+                      新增產業
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        setEditorModal({ kind: 'company' });
+                      }}
+                    >
+                      <Building2 size={13} />
+                      新增公司
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        setEditorModal({ kind: 'product_line' });
+                      }}
+                    >
+                      <Sparkles size={13} />
+                      新增產品線
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        setEditorModal({ kind: 'product_gen' });
+                      }}
+                    >
+                      <GitBranch size={13} />
+                      新增世代
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        setEditorModal({ kind: 'supply_edge' });
+                      }}
+                    >
+                      <Link2 size={13} />
+                      新增連線
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        setEditorModal({ kind: 'category' });
+                      }}
+                    >
+                      <Layers size={13} />
+                      新增品類
+                    </button>
+                  </div>
+                </div>
+
+                {/* Section 4: Cross-Device Sync Account */}
+                <div className="scg-hub-section">
+                  {currentUser ? (
+                    <div className="scg-hub-user-row">
+                      <span className="scg-auth-dot" />
+                      <span className="scg-hub-user-name" title={currentUser.email ?? ''}>
+                        {currentUser.displayName || currentUser.email || '已登入同步'}
+                      </span>
+                      <button
+                        type="button"
+                        className="scg-hub-logout-btn"
+                        onClick={() => {
+                          setToolsMenuOpen(false);
+                          void handleSignOutClick();
+                        }}
+                      >
+                        <LogOut size={12} />
+                        登出
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      id="btn-google-signin"
+                      className="scg-hub-item"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        void handleSignInClick();
+                      }}
+                    >
+                      <LogIn size={14} />
+                      <span>Sign in with Google（跨裝置同步）</span>
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>
-
-          <button
-            type="button"
-            id="btn-csv-sheets"
-            className="scg-btn scg-btn-secondary scg-btn-sm scg-hide-md"
-            title="CSV / Google Sheets 匯入匯出"
-            onClick={() => setCsvModalOpen(true)}
-          >
-            <FileSpreadsheet size={14} />
-            Sheets
-          </button>
-
-          <button
-            type="button"
-            id="btn-schema-modal"
-            className="scg-btn-icon scg-hide-md"
-            title="檢視供應鏈資料模型結構"
-            onClick={() => setSchemaModalOpen(true)}
-          >
-            <Database size={16} />
-          </button>
-
-          {currentUser ? (
-            <div className="scg-auth-chip" title={`已登入並跨裝置同步：${currentUser.email ?? ''}`}>
-              <span className="scg-auth-dot" />
-              <span className="scg-auth-name">
-                {currentUser.displayName || currentUser.email?.split('@')[0] || '已同步'}
-              </span>
-              <button
-                type="button"
-                className="scg-auth-signout"
-                title="登出"
-                onClick={handleSignOutClick}
-              >
-                <LogOut size={13} />
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              id="btn-google-signin"
-              className="scg-btn scg-btn-secondary scg-btn-sm"
-              onClick={handleSignInClick}
-              title="使用 Google 帳號登入即可跨裝置同步編輯內容"
-            >
-              <LogIn size={14} />
-              <span className="scg-hide-xs">Sign in with Google</span>
-            </button>
-          )}
-
-          {!inspectorOpen && (
-            <button
-              type="button"
-              className="scg-btn-icon"
-              title="展開詳情與模擬面板"
-              onClick={() => setInspectorOpen(true)}
-            >
-              <PanelRightOpen size={16} />
-            </button>
-          )}
         </div>
       </header>
 
@@ -1297,7 +1449,7 @@ function SupplyChainWorkbench() {
                 className="scg-banner-clear"
                 title="取消聚焦 (Esc)"
                 onClick={() => {
-                  setSelection(null);
+                  navigateToSelection(null);
                   setHoveredNodeId(null);
                   setHoveredEdgeId(null);
                 }}
@@ -1396,6 +1548,15 @@ function SupplyChainWorkbench() {
               edges={edges}
               nodeTypes={customNodeTypes}
               zIndexMode="manual"
+              nodesDraggable={false}
+              edgesReconnectable={false}
+              noPanClassName=""
+              panOnDrag
+              zoomOnPinch
+              zoomOnScroll
+              zoomOnDoubleClick={false}
+              preventScrolling
+              paneDragThreshold={5}
               onNodeClick={handleNodeClick}
               onEdgeClick={handleEdgeClick}
               onNodeMouseEnter={handleNodeMouseEnter}
@@ -1404,12 +1565,12 @@ function SupplyChainWorkbench() {
               onEdgeMouseLeave={handleEdgeMouseLeave}
               onConnect={handleConnect}
               onPaneClick={() => {
-                setSelection(null);
+                navigateToSelection(null);
                 setHoveredNodeId(null);
                 setHoveredEdgeId(null);
               }}
-              minZoom={0.14}
-              maxZoom={1.8}
+              minZoom={0.1}
+              maxZoom={2.5}
               fitView
               fitViewOptions={{ padding: 0.12 }}
               proOptions={{ hideAttribution: true }}
@@ -1484,14 +1645,11 @@ function SupplyChainWorkbench() {
             activeTab={inspectorTab}
             onTabChange={setInspectorTab}
             onSelect={(target) => {
-              setSelection(target);
+              navigateToSelection(target);
               setInspectorTab('detail');
-              if (target?.type === 'generation') {
-                const g = dataset.product_generations.find((x) => x.id === target.id);
-                const pl = g ? dataset.product_lines.find((l) => l.id === g.product_line_id) : undefined;
-                if (pl) ensureCompanyExpanded([pl.company_id]);
-              }
             }}
+            backLabel={backLabel}
+            onGoBack={handleNavigateBack}
             tierResult={tierResult}
             onRunTier={handleRunTier}
             onClearTier={() => setTierResult(null)}
@@ -1559,8 +1717,10 @@ function SupplyChainWorkbench() {
       />
 
       <CsvSheetsModal
-        open={csvModalOpen}
-        onClose={() => setCsvModalOpen(false)}
+        key={csvModalState.open ? `open-${csvModalState.mode}` : 'closed'}
+        open={csvModalState.open}
+        initialMode={csvModalState.mode}
+        onClose={() => setCsvModalState((prev) => ({ ...prev, open: false }))}
         onImported={loadGraph}
         onEnsureSignedIn={async () => Boolean(await ensureSignedIn())}
       />
