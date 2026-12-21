@@ -12,7 +12,7 @@ import { part2Systems } from './seed/part2_systems.ts';
 import { part3PowerTradFin } from './seed/part3_power_trad_fin.ts';
 import type { SeedBundle } from './seed/types.ts';
 
-export const SEED_VERSION = '2026-12-17-v3-13industries';
+export const SEED_VERSION = '2026-12-21-v4-realtek-us';
 
 const SEED_BUNDLES: SeedBundle[] = [
   part1TechMaterials,
@@ -21,7 +21,7 @@ const SEED_BUNDLES: SeedBundle[] = [
 ];
 
 /**
- * Builds the validated 13-industry / 151-company baseline supply chain dataset
+ * Builds the validated 13-industry baseline supply chain dataset (TW + US stocks)
  * to seed into Firestore (`catalog_datasets` and new user `workspaces`).
  */
 export function buildSeedDataset(): FullGraphDataset {
@@ -110,7 +110,7 @@ export function buildSeedDataset(): FullGraphDataset {
       ),
       health_status: c.health ?? 'normal',
       status_reason: c.reason ?? '',
-      status_updated_at: '2026-12-17',
+      status_updated_at: '2026-12-21',
       financial_summary: c.fin,
       notes_md: c.notes ?? '',
     }))

@@ -41,10 +41,12 @@ export const part2Systems: SeedBundle = {
     { id: 'cat_mech_conn', name: '高速連接器、線束與伺服器導軌', stage: 'component', desc: 'AI 機櫃滑軌、CPU/GPU Socket、高速銅纜 (AEC/DAC) 與電動車線束' },
     { id: 'cat_gpu_board', name: 'AI GPU 運算基板 (L6)', stage: 'module', desc: 'HGX Baseboard 與 Blackwell Compute Board (Bianca)' },
     { id: 'cat_ai_rack', name: 'AI 伺服器整機與 AI PC (OEM/ODM)', stage: 'end_product', desc: 'HGX 8U、GB200/GB300 NVL72 液冷整機櫃、CSP ASIC 伺服器與 AI 筆電系統' },
+    { id: 'cat_us_pc_brand', name: '全球 PC、終端裝置與週邊品牌 (美股)', stage: 'end_product', desc: '美股上市 PC、AI 筆電、顯示器、遊戲主機與視訊音訊週邊品牌大廠' },
 
     // Networking & Optical
     { id: 'cat_optical', name: '高速光通訊元件／矽光雷射', stage: 'module', desc: '800G / 1.6T 光纖連接器、光收發模組與矽光 CW 雷射磊晶' },
     { id: 'cat_eth_switch', name: '資料中心高速交換器與網通設備', stage: 'end_product', desc: '400G / 800G / 1.6T 雲端交換器、低軌衛星地面接收與 5G/Wi-Fi 7 網通設備' },
+    { id: 'cat_us_net_brand', name: '全球企業與消費網通品牌 (美股)', stage: 'end_product', desc: '美股上市企業園區交換器、Wi-Fi 7 基地台與多速率家用／商用路由器品牌' },
 
     // Optoelectronics
     { id: 'cat_lens', name: '高階光學鏡頭 (手機／車載／機器人)', stage: 'component', desc: '旗艦智慧機潛望鏡頭、車載 ADAS 玻璃鏡片與機器視覺光學鏡頭' },
@@ -84,6 +86,12 @@ export const part2Systems: SeedBundle = {
     { id: 'co_asus', name: '華碩', ticker: '2357.TW', primary: 'ind_odm', secondary: ['ind_ai_server', 'ind_opto'], fin: '全球主機板／電競筆電龍頭，積極切入 AI 伺服器整機櫃與 AI PC（精選標的）', notes: 'AI 伺服器業務翻倍成長，並整合面板與高速板卡打造企業與消費雙線 AI 產品。' },
     { id: 'co_pegatron', name: '和碩', ticker: '4938.TW', primary: 'ind_odm', secondary: ['ind_ai_server', 'ind_auto'], fin: '消費性電子組裝大廠積極轉型 GB200/GB300 液冷 AI 伺服器與車用運算', notes: '切入北美企業與 CSP AI 液冷機櫃認證出貨。' },
     { id: 'co_compal', name: '仁寶', ticker: '2324.TW', primary: 'ind_odm', secondary: ['ind_ai_server', 'ind_auto'], fin: '全球前二筆電代工廠，拓展 AI PC、車用電子與企業級 AI 伺服器', notes: '與和碩、英業達並列台廠系統組裝轉型 AI 伺服器重要二線彈性產能。' },
+    // US Stock PC / Device / Peripheral Brands (supplied by Realtek & Taiwan ODMs)
+    { id: 'co_dell', name: '戴爾 (Dell)', ticker: 'DELL', market: 'US', primary: 'ind_odm', secondary: ['ind_ai_server'], fin: '美股全球商用 PC、UltraSharp 顯示器與企業 AI 伺服器龍頭', notes: '廣泛採用瑞昱 HD Audio Codec (ALC32xx/ALC36xx)、2.5G/5G 乙太網、USB4/PD 擴充埠與顯示器控制晶片，並由台廠廣達／緯創／仁寶／鴻海代工。' },
+    { id: 'co_hpq', name: '惠普 (HP)', ticker: 'HPQ', market: 'US', primary: 'ind_odm', secondary: ['ind_ai_server'], fin: '美股全球前二商用與消費 PC／AI 筆電品牌大廠', notes: 'EliteBook／ProBook／ZBook 與 Pavilion 系列大量導入瑞昱音訊編解碼器、Wi-Fi 7 無線網卡、乙太網與 USB4/讀卡機晶片。' },
+    { id: 'co_aapl', name: '蘋果 (Apple)', ticker: 'AAPL', market: 'US', primary: 'ind_odm', secondary: ['ind_opto', 'ind_semi'], fin: '美股全球消費電子與 Mac／iPhone 生態龍頭', notes: 'Mac 與 Studio Display 週邊配件／Type-C 擴充生態廣泛相容並導入瑞昱 USB4／Type-C PD 與 USB 2.5G/5G 乙太網互聯晶片；整機由鴻海／和碩／廣達組裝。' },
+    { id: 'co_msft', name: '微軟 (Microsoft)', ticker: 'MSFT', market: 'US', primary: 'ind_odm', secondary: ['ind_ai_server', 'ind_fin_consumer'], fin: '美股雲端 Azure、Surface AI PC 與 Xbox 遊戲主機巨頭', notes: 'Surface 筆電採用瑞昱音訊／AI 攝影機與 USB4 擴充控制晶片，Xbox Series X 採用瑞昱 Gigabit 乙太網晶片 (RTL8111HM)，AI 伺服器由廣達／緯穎供應。' },
+    { id: 'co_logi', name: '羅技 (Logitech)', ticker: 'LOGI', market: 'US', primary: 'ind_odm', secondary: ['ind_ai_server'], fin: '美股全球視訊會議攝影機、電競耳麥與 PC 週邊領導品牌', notes: '導入瑞昱高階 USB 攝影機影像 ISP、USB／藍牙 LE 音訊與 USB Hub 智慧互聯晶片。' },
 
     // --- Networking & Optical Communications ---
     { id: 'co_accton', name: '智邦', ticker: '2345.TW', primary: 'ind_networking', secondary: ['ind_ai_server'], fin: '800G 高速 AI 交換器與 AI 加速卡龍頭，均額逾 100 億（精選標的）', notes: '整合 Broadcom Tomahawk 5/6、金像電 800G 板、光聖光連接與晶技振盪器。' },
@@ -91,6 +99,11 @@ export const part2Systems: SeedBundle = {
     { id: 'co_landmark', name: '聯亞', ticker: '3081.TW', primary: 'ind_networking', secondary: ['ind_ai_server'], health: 'warning', reason: '範例情境：高功率 CW 雷射磊晶良率爬坡與產能瓶頸，部分客戶評估分流備援', fin: '矽光 CW Laser 磊晶片核心廠，觀察高功率良率與產能利用率', notes: '預設為風險預警 (Warning) 並含一條斷鏈範例線，示範真實風險與 What-if 模擬疊加。' },
     { id: 'co_wnc', name: '啟碁', ticker: '6285.TW', primary: 'ind_networking', secondary: ['ind_auto', 'ind_fin_consumer'], fin: '緯創集團網通大廠，掌握低軌衛星路由器、5G FWA、Wi-Fi 7 與車聯網', notes: '整合瑞昱 Wi-Fi 7、穩懋 PA 與華通低軌衛星板，供應歐美與台灣電信商。' },
     { id: 'co_sercomm', name: '中磊', ticker: '5388.TW', primary: 'ind_networking', secondary: ['ind_fin_consumer'], fin: '電信寬頻設備大廠，主力 10G PON、5G FWA 與 Wi-Fi 7 閘道器', notes: '與啟碁在電信 Wi-Fi 7 / 5G FWA 網通設備環節互為同規格替代廠。' },
+    // US Stock Networking Brands (supplied by Realtek & Taiwan Networking ODMs)
+    { id: 'co_csco', name: '思科 (Cisco)', ticker: 'CSCO', market: 'US', primary: 'ind_networking', secondary: ['ind_ai_server'], fin: '美股全球企業網通、園區交換器與資料中心網路設備霸主', notes: '企業園區多速率交換器、Wi-Fi 7 基地台與高速光電互聯串接瑞昱 Multi-G PHY／交換晶片，並委由智邦、啟碁、中磊等台廠製造。' },
+    { id: 'co_hpe', name: '慧與 (HPE)', ticker: 'HPE', market: 'US', primary: 'ind_networking', secondary: ['ind_ai_server'], fin: '美股企業伺服器與 Aruba 園區無線／有線網路大廠', notes: '旗下 Aruba Instant On 園區交換器與企業 Wi-Fi 7 產品採用瑞昱網管交換與 Multi-G 乙太網晶片，並與台廠智邦、啟碁深度合作。' },
+    { id: 'co_ui', name: '優比快 (Ubiquiti)', ticker: 'UI', market: 'US', primary: 'ind_networking', secondary: ['ind_networking'], fin: '美股高毛利 UniFi 企業與商用 Wi-Fi／PoE 網管交換器品牌', notes: 'UniFi 與 NanoSwitch 產品線廣泛採用瑞昱 RTL83xx／RTL93xx 網管交換晶片與 2.5G/10G Multi-G PHY。' },
+    { id: 'co_ntgr', name: '網件 (NETGEAR)', ticker: 'NTGR', market: 'US', primary: 'ind_networking', secondary: ['ind_networking'], fin: '美股 Nighthawk 消費／商用 Wi-Fi 7 路由器與多速率交換器品牌', notes: 'Wi-Fi 7 路由器、高速 USB 無線網卡與 Multi-G 交換器導入瑞昱無線與乙太網晶片，並由中磊／啟碁等網通廠協力製造。' },
 
     // --- Optoelectronics, Lenses & Panels ---
     { id: 'co_largan', name: '大立光', ticker: '3008.TW', primary: 'ind_lens', secondary: ['ind_opto', 'ind_robotics'], fin: '全球旗艦手機塑膠光學鏡頭與潛望式鏡頭技術龍頭，毛利率逾 50%', notes: '掌握高階手機鏡頭主導權，並布局機器人視覺鏡頭。' },
@@ -140,6 +153,11 @@ export const part2Systems: SeedBundle = {
     { id: 'pl_asus_ai', company: 'co_asus', cat: 'cat_ai_rack', name: 'AI 伺服器整機與高階 AI PC', rev: '品牌＋伺服器' },
     { id: 'pl_pegatron_ai', company: 'co_pegatron', cat: 'cat_ai_rack', name: 'GB200/GB300 企業液冷 AI 伺服器', rev: 'AI 轉型主力' },
     { id: 'pl_compal_ai', company: 'co_compal', cat: 'cat_ai_rack', name: 'AI 筆電與企業級伺服器 ODM', rev: '雙軌轉型' },
+    { id: 'pl_dell_pc', company: 'co_dell', cat: 'cat_us_pc_brand', name: '商用 AI PC、UltraSharp 顯示器與擴充埠', rev: '美股 PC／顯示龍頭' },
+    { id: 'pl_hpq_pc', company: 'co_hpq', cat: 'cat_us_pc_brand', name: 'EliteBook / OMEN AI 筆電與工作站', rev: '美股全球前二 PC' },
+    { id: 'pl_aapl_mac', company: 'co_aapl', cat: 'cat_us_pc_brand', name: 'Mac / Studio Display 與 Type-C 互聯配件', rev: '美股全球消費龍頭' },
+    { id: 'pl_msft_dev', company: 'co_msft', cat: 'cat_us_pc_brand', name: 'Surface AI PC、Xbox 與 Azure 硬體終端', rev: '美股雲端＋終端巨頭' },
+    { id: 'pl_logi_periph', company: 'co_logi', cat: 'cat_us_pc_brand', name: 'AI 視訊攝影機、耳麥音訊與 USB 週邊', rev: '美股週邊龍頭' },
 
     // Networking & Optical
     { id: 'pl_accton_sw', company: 'co_accton', cat: 'cat_eth_switch', name: '資料中心高速交換器', rev: '800G/1.6T 主力' },
@@ -147,6 +165,10 @@ export const part2Systems: SeedBundle = {
     { id: 'pl_landmark_opt', company: 'co_landmark', cat: 'cat_optical', name: '矽光 CW 雷射磊晶片', rev: 'AI 矽光上游' },
     { id: 'pl_wnc_net', company: 'co_wnc', cat: 'cat_eth_switch', name: '低軌衛星、Wi-Fi 7 與 5G FWA 設備', rev: '多元網通主力' },
     { id: 'pl_sercomm_net', company: 'co_sercomm', cat: 'cat_eth_switch', name: '電信 10G PON 與 Wi-Fi 7 閘道器', rev: '電信直供主力' },
+    { id: 'pl_csco_sw', company: 'co_csco', cat: 'cat_us_net_brand', name: 'Catalyst 企業交換器與 Wi-Fi 7 基地台', rev: '美股企業網通龍頭' },
+    { id: 'pl_hpe_aruba', company: 'co_hpe', cat: 'cat_us_net_brand', name: 'Aruba 園區交換器與企業無線網路', rev: '美股園區網通主力' },
+    { id: 'pl_ui_unifi', company: 'co_ui', cat: 'cat_us_net_brand', name: 'UniFi Multi-G PoE 交換器與 Wi-Fi 7', rev: '美股高毛利網通' },
+    { id: 'pl_ntgr_net', company: 'co_ntgr', cat: 'cat_us_net_brand', name: 'Nighthawk Wi-Fi 7 路由器與 10G 交換器', rev: '美股多速率網通' },
 
     // Optoelectronics
     { id: 'pl_largan_lens', company: 'co_largan', cat: 'cat_lens', name: '高階手機潛望光學鏡頭', rev: '本業核心' },
@@ -212,6 +234,11 @@ export const part2Systems: SeedBundle = {
     { id: 'pg_asus_gb200', line: 'pl_asus_ai', name: 'ESC AI POD GB200 與 AI PC', spec: 'AI-Rack-NVL72', release: '2025 Q2' },
     { id: 'pg_pegatron_gb200', line: 'pl_pegatron_ai', name: 'RA4802 GB200 液冷 AI 機櫃', spec: 'AI-Rack-NVL72', lifecycle: 'ramp', release: '2025 Q3' },
     { id: 'pg_compal_ai', line: 'pl_compal_ai', name: '企業級 AI 伺服器與 AI 筆電', spec: 'AI-Server-Ent', release: '2025 Q2' },
+    { id: 'pg_dell_aipc', line: 'pl_dell_pc', name: 'Dell AI PC / Latitude 與 UltraSharp 顯示器', spec: 'US-PC-Enterprise', release: '2025 Q2' },
+    { id: 'pg_hpq_aipc', line: 'pl_hpq_pc', name: 'HP EliteBook / OMEN AI 筆電與商用機', spec: 'US-PC-Enterprise', release: '2025 Q2' },
+    { id: 'pg_aapl_mac_acc', line: 'pl_aapl_mac', name: 'Mac / Studio Display 與 Type-C 互聯配件', spec: 'US-Mac-Ecosystem', release: '2025 Q2' },
+    { id: 'pg_msft_surface_xbox', line: 'pl_msft_dev', name: 'Surface AI PC / Xbox Series X 與擴充底座', spec: 'US-PC-Console', release: '2025 Q2' },
+    { id: 'pg_logi_cam_audio', line: 'pl_logi_periph', name: 'Brio AI 視訊攝影機與高階耳麥週邊', spec: 'US-PC-Peripherals', release: '2025 Q1' },
 
     // Networking & Optical
     { id: 'pg_accton_800g', line: 'pl_accton_sw', name: '800G AI 交換器', order: 1, spec: 'Switch-800G', release: '2024 Q4' },
@@ -221,6 +248,10 @@ export const part2Systems: SeedBundle = {
     { id: 'pg_landmark_cw800', line: 'pl_landmark_opt', name: '800G 矽光 CW 磊晶片', spec: 'Optical-800G', release: '2024 Q4' },
     { id: 'pg_wnc_leo', line: 'pl_wnc_net', name: '低軌衛星路由器與 Wi-Fi 7 閘道器', spec: 'Net-CPE-WiFi7', release: '2025 Q1' },
     { id: 'pg_sercomm_wifi7', line: 'pl_sercomm_net', name: '10G PON 與 Wi-Fi 7 電信閘道器', spec: 'Net-CPE-WiFi7', release: '2025 Q1' },
+    { id: 'pg_csco_campus', line: 'pl_csco_sw', name: 'Catalyst Multi-G 園區交換器與 Wi-Fi 7', spec: 'US-Net-Enterprise', release: '2025 Q2' },
+    { id: 'pg_hpe_aruba', line: 'pl_hpe_aruba', name: 'Aruba Instant On 交換器與企業 Wi-Fi 7', spec: 'US-Net-Enterprise', release: '2025 Q2' },
+    { id: 'pg_ui_unifi', line: 'pl_ui_unifi', name: 'UniFi Pro Max 網管交換器與 Wi-Fi 7 AP', spec: 'US-Net-Enterprise', release: '2025 Q1' },
+    { id: 'pg_ntgr_nighthawk', line: 'pl_ntgr_net', name: 'Nighthawk Wi-Fi 7 路由器與 10G 交換器', spec: 'US-Net-Consumer', release: '2025 Q1' },
 
     // Optoelectronics
     { id: 'pg_largan_peri', line: 'pl_largan_lens', name: '旗艦手機潛望長焦鏡頭', spec: 'Lens-Flagship', release: '2025 Q3' },
@@ -358,10 +389,66 @@ export const part2Systems: SeedBundle = {
     { id: 'e_th6_accton16t', from: 'pg_avgo_th6', to: 'pg_accton_16t', status: 'qualification', role: 'sole', share: 100, diff: 'critical', qual: 12, conf: 'likely', source: '產業藍圖' },
     { id: 'e_ezconn16t_accton16t', from: 'pg_ezconn_16t', to: 'pg_accton_16t', status: 'qualification', role: 'primary', share: 70, diff: 'high', qual: 6, conf: 'likely', source: '產業藍圖' },
     { id: 'e_realtek_wnc', from: 'pg_realtek_wifi7', to: 'pg_wnc_leo', role: 'primary', share: 60, diff: 'medium', qual: 4, source: '網通晶片鏈' },
+    { id: 'e_realtek_wnc_wifi8', from: 'pg_realtek_wifi8_iot', to: 'pg_wnc_leo', status: 'qualification', role: 'primary', share: 55, diff: 'medium', qual: 6, conf: 'likely', source: 'Wi-Fi 8 路由器藍圖' },
     { id: 'e_realtek_sercomm', from: 'pg_realtek_wifi7', to: 'pg_sercomm_wifi7', role: 'primary', share: 65, diff: 'medium', qual: 4, source: '網通晶片鏈' },
+    { id: 'e_realtek_accton_10g', from: 'pg_realtek_eth_10g_opt', to: 'pg_accton_800g', role: 'secondary', share: 30, diff: 'medium', qual: 6, source: '10G 管理埠與 100G 光電 PHY' },
     { id: 'e_winsemi_wnc', from: 'pg_winsemi_pa', to: 'pg_wnc_leo', role: 'primary', share: 60, diff: 'high', qual: 6, source: 'Wi-Fi 7 PA 鏈' },
     { id: 'e_compeq_wnc', from: 'pg_compeq_leo', to: 'pg_wnc_leo', role: 'primary', share: 70, diff: 'high', qual: 6, source: '低軌衛星板鏈' },
     { id: 'e_unitech_wnc', from: 'pg_unitech_leo', to: 'pg_wnc_leo', role: 'secondary', share: 30, diff: 'medium', qual: 4, source: '低軌衛星二供' },
     { id: 'e_yageo_accton', from: 'pg_yageo_ai', to: 'pg_accton_800g', role: 'primary', share: 50, diff: 'medium', qual: 3, source: '高頻被動元件' },
+
+    // --- Realtek -> Taiwan Robotics, Opto & PC/Server ODMs ---
+    { id: 'e_realtek_advantech', from: 'pg_realtek_auto_asild', to: 'pg_advantech_edge', role: 'primary', share: 50, diff: 'medium', qual: 6, source: '工業乙太網與 EtherCAT 控制器' },
+    { id: 'e_realtek_tmrobot', from: 'pg_realtek_auto_asild', to: 'pg_tmrobot_humanoid_g2', status: 'qualification', role: 'secondary', share: 40, diff: 'medium', qual: 6, conf: 'likely', source: '機器人 EtherCAT / TSN 通訊' },
+    { id: 'e_realtek_auo', from: 'pg_realtek_tv_disp', to: 'pg_auo_cockpit', role: 'primary', share: 45, diff: 'medium', qual: 4, source: '4K/5K 智慧顯示與車載控制 SoC' },
+    { id: 'e_realtek_innolux', from: 'pg_realtek_tv_disp', to: 'pg_innolux_panel', role: 'primary', share: 45, diff: 'medium', qual: 4, source: '顯示器與智慧電視控制晶片' },
+    { id: 'e_realtek_asus_pc', from: 'pg_realtek_pc_periph', to: 'pg_asus_gb200', role: 'primary', share: 75, diff: 'medium', qual: 4, source: 'AI PC／主機板音訊 Codec 與攝影機 ISP' },
+    { id: 'e_realtek_asus_eth', from: 'pg_realtek_eth_25g', to: 'pg_asus_gb200', role: 'primary', share: 70, diff: 'medium', qual: 4, source: '主機板 2.5G/5G 乙太網晶片' },
+    { id: 'e_realtek_giga_eth', from: 'pg_realtek_eth_25g', to: 'pg_gigabyte_gb200', role: 'primary', share: 70, diff: 'medium', qual: 4, source: '技嘉主機板 2.5GbE LAN 與音訊' },
+    { id: 'e_realtek_quanta_pc', from: 'pg_realtek_pc_periph', to: 'pg_quanta_gb200', role: 'primary', share: 65, diff: 'medium', qual: 4, source: '筆電音訊 Codec／攝影機 ISP／EC' },
+    { id: 'e_realtek_compal_pc', from: 'pg_realtek_pc_periph', to: 'pg_compal_ai', role: 'primary', share: 65, diff: 'medium', qual: 4, source: 'AI 筆電音訊與攝影機晶片' },
+    { id: 'e_realtek_compal_usb', from: 'pg_realtek_usb4_pd', to: 'pg_compal_ai', role: 'primary', share: 55, diff: 'medium', qual: 4, source: 'USB4 Hub 與 Type-C PD 控制晶片' },
+    { id: 'e_realtek_wistron_usb', from: 'pg_realtek_usb4_pd', to: 'pg_wistron_gb200_l10', role: 'primary', share: 55, diff: 'medium', qual: 4, source: '商用電腦與伺服器 USB4／互聯晶片' },
+    { id: 'e_realtek_inventec_pc', from: 'pg_realtek_pc_periph', to: 'pg_inventec_gb200', role: 'primary', share: 60, diff: 'medium', qual: 4, source: '企業筆電音訊與乙太網晶片' },
+    { id: 'e_realtek_pegatron_usb', from: 'pg_realtek_usb3_pd', to: 'pg_pegatron_gb200', role: 'primary', share: 55, diff: 'low', qual: 3, source: 'USB 3.2 Hub／讀卡機與網通模組' },
+    { id: 'e_realtek_foxconn_hum', from: 'pg_realtek_auto_asild', to: 'pg_foxconn_humanoid_g2', status: 'qualification', role: 'secondary', share: 40, diff: 'medium', qual: 6, conf: 'likely', source: '人形機器人 EtherCAT / 單對乙太網' },
+
+    // --- Realtek & Taiwan ODMs -> US Stock PC / Device / Peripheral Brands ---
+    { id: 'e_realtek_dell_pc', from: 'pg_realtek_pc_periph', to: 'pg_dell_aipc', role: 'primary', share: 75, diff: 'medium', qual: 6, source: 'Dell 全線 AI PC 採用瑞昱 ALC 音訊與攝影機' },
+    { id: 'e_realtek_dell_eth', from: 'pg_realtek_eth_25g', to: 'pg_dell_aipc', role: 'primary', share: 65, diff: 'medium', qual: 4, source: 'Dell 商用機／擴充底座 2.5G/5G 乙太網' },
+    { id: 'e_realtek_dell_usb4', from: 'pg_realtek_usb4_pd', to: 'pg_dell_aipc', role: 'primary', share: 55, diff: 'medium', qual: 6, source: 'Dell USB4／Type-C PD 與讀卡機晶片' },
+    { id: 'e_realtek_dell_disp', from: 'pg_realtek_tv_disp', to: 'pg_dell_aipc', role: 'primary', share: 50, diff: 'medium', qual: 6, source: 'Dell UltraSharp 4K/5K 顯示器控制 SoC' },
+    { id: 'e_realtek_hpq_pc', from: 'pg_realtek_pc_periph', to: 'pg_hpq_aipc', role: 'primary', share: 75, diff: 'medium', qual: 6, source: 'HP EliteBook／ZBook 瑞昱 HD 音訊與 ISP' },
+    { id: 'e_realtek_hpq_wifi7', from: 'pg_realtek_wifi7', to: 'pg_hpq_aipc', role: 'primary', share: 50, diff: 'medium', qual: 6, source: 'HP 筆電 Wi-Fi 7 無線網卡晶片' },
+    { id: 'e_realtek_hpq_usb4', from: 'pg_realtek_usb4_pd', to: 'pg_hpq_aipc', role: 'primary', share: 55, diff: 'medium', qual: 6, source: 'HP AI PC USB4 Hub 與 Type-C PD' },
+    { id: 'e_realtek_aapl_usb4', from: 'pg_realtek_usb4_pd', to: 'pg_aapl_mac_acc', role: 'secondary', share: 35, diff: 'medium', qual: 6, source: 'Mac／Studio Display Type-C Hub 互聯生態' },
+    { id: 'e_realtek_aapl_eth', from: 'pg_realtek_eth_25g', to: 'pg_aapl_mac_acc', role: 'secondary', share: 45, diff: 'low', qual: 3, source: 'macOS 原生驅動 USB 2.5G/5G 乙太網配件' },
+    { id: 'e_realtek_msft_pc', from: 'pg_realtek_pc_periph', to: 'pg_msft_surface_xbox', role: 'primary', share: 70, diff: 'medium', qual: 6, source: 'Surface AI PC 瑞昱 HD 音訊與攝影機 ISP' },
+    { id: 'e_realtek_msft_eth', from: 'pg_realtek_eth_25g', to: 'pg_msft_surface_xbox', role: 'primary', share: 65, diff: 'medium', qual: 4, source: 'Xbox Series X 乙太網 (RTL8111) 與 Surface 底座' },
+    { id: 'e_realtek_msft_usb4', from: 'pg_realtek_usb4_pd', to: 'pg_msft_surface_xbox', role: 'primary', share: 55, diff: 'medium', qual: 6, source: 'Surface Dock USB4／Type-C PD 控制晶片' },
+    { id: 'e_realtek_logi_pc', from: 'pg_realtek_pc_periph', to: 'pg_logi_cam_audio', role: 'primary', share: 65, diff: 'medium', qual: 4, source: 'Logitech AI 視訊攝影機 ISP 與耳麥音訊' },
+    { id: 'e_realtek_logi_usb', from: 'pg_realtek_usb3_pd', to: 'pg_logi_cam_audio', role: 'primary', share: 60, diff: 'low', qual: 3, source: 'Logitech USB Hub 與接收器控制晶片' },
+    { id: 'e_quanta_dell', from: 'pg_quanta_gb200', to: 'pg_dell_aipc', role: 'primary', share: 35, diff: 'medium', qual: 4, source: '台廠 ODM 代工美股品牌' },
+    { id: 'e_compal_dell', from: 'pg_compal_ai', to: 'pg_dell_aipc', role: 'primary', share: 40, diff: 'medium', qual: 4, source: '台廠 ODM 代工美股品牌' },
+    { id: 'e_inventec_hpq', from: 'pg_inventec_gb200', to: 'pg_hpq_aipc', role: 'primary', share: 40, diff: 'medium', qual: 4, source: '台廠 ODM 代工美股品牌' },
+    { id: 'e_quanta_hpq', from: 'pg_quanta_gb200', to: 'pg_hpq_aipc', role: 'primary', share: 35, diff: 'medium', qual: 4, source: '台廠 ODM 代工美股品牌' },
+    { id: 'e_foxconn_aapl', from: 'pg_foxconn_gb200', to: 'pg_aapl_mac_acc', role: 'primary', share: 60, diff: 'high', qual: 6, source: '美股蘋果核心組裝夥伴' },
+    { id: 'e_largan_aapl', from: 'pg_largan_peri', to: 'pg_aapl_mac_acc', role: 'primary', share: 55, diff: 'high', qual: 6, source: '高階光學鏡頭主力' },
+    { id: 'e_quanta_msft', from: 'pg_quanta_gb200', to: 'pg_msft_surface_xbox', role: 'primary', share: 45, diff: 'medium', qual: 4, source: '微軟 Azure／Surface 合作夥伴' },
+    { id: 'e_wiwynn_msft', from: 'pg_wiwynn_gb200', to: 'pg_msft_surface_xbox', role: 'primary', share: 50, diff: 'high', qual: 6, source: '微軟雲端伺服器 ODM Direct' },
+
+    // --- Realtek & Taiwan Networking ODMs -> US Stock Networking Brands ---
+    { id: 'e_realtek_csco_sw', from: 'pg_realtek_wifi7', to: 'pg_csco_campus', role: 'secondary', share: 35, diff: 'high', qual: 9, source: 'Cisco 園區多速率交換器與 Wi-Fi 7' },
+    { id: 'e_realtek_csco_10g', from: 'pg_realtek_eth_10g_opt', to: 'pg_csco_campus', role: 'secondary', share: 30, diff: 'high', qual: 9, source: 'Cisco 10GbE Multi-G 與 100G 光電 PHY' },
+    { id: 'e_realtek_hpe_sw', from: 'pg_realtek_wifi7', to: 'pg_hpe_aruba', role: 'primary', share: 45, diff: 'medium', qual: 6, source: 'HPE Aruba 園區交換器與 Wi-Fi 7' },
+    { id: 'e_realtek_hpe_10g', from: 'pg_realtek_eth_10g_opt', to: 'pg_hpe_aruba', role: 'primary', share: 40, diff: 'medium', qual: 6, source: 'HPE Aruba 2.5G/10GbE PHY' },
+    { id: 'e_realtek_ui_sw', from: 'pg_realtek_wifi7', to: 'pg_ui_unifi', role: 'primary', share: 65, diff: 'medium', qual: 6, source: 'Ubiquiti UniFi RTL83xx/93xx 網管交換晶片' },
+    { id: 'e_realtek_ui_10g', from: 'pg_realtek_eth_10g_opt', to: 'pg_ui_unifi', role: 'primary', share: 55, diff: 'medium', qual: 6, source: 'Ubiquiti Pro Max 10GbE PHY' },
+    { id: 'e_realtek_ntgr_wifi7', from: 'pg_realtek_wifi7', to: 'pg_ntgr_nighthawk', role: 'primary', share: 55, diff: 'medium', qual: 4, source: 'NETGEAR Nighthawk Wi-Fi 7 與交換晶片' },
+    { id: 'e_realtek_ntgr_eth', from: 'pg_realtek_eth_25g', to: 'pg_ntgr_nighthawk', role: 'primary', share: 60, diff: 'medium', qual: 4, source: 'NETGEAR Multi-G 乙太網控制晶片' },
+    { id: 'e_accton_csco', from: 'pg_accton_800g', to: 'pg_csco_campus', role: 'primary', share: 45, diff: 'high', qual: 6, source: '台廠交換器 ODM 合作' },
+    { id: 'e_wnc_csco', from: 'pg_wnc_leo', to: 'pg_csco_campus', role: 'primary', share: 40, diff: 'medium', qual: 6, source: '企業無線網通代工' },
+    { id: 'e_accton_hpe', from: 'pg_accton_800g', to: 'pg_hpe_aruba', role: 'primary', share: 45, diff: 'high', qual: 6, source: '企業交換器製造夥伴' },
+    { id: 'e_sercomm_ntgr', from: 'pg_sercomm_wifi7', to: 'pg_ntgr_nighthawk', role: 'primary', share: 50, diff: 'medium', qual: 4, source: '路由器與寬頻設備代工' },
   ],
 };

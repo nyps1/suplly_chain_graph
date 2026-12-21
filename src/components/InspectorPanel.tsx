@@ -239,7 +239,11 @@ export function InspectorPanel(props: InspectorPanelProps) {
                 >
                   <span className={`scg-health-dot dot-${c.health_status}`} />
                   <span className="scg-list-item-main">{c.name}</span>
-                  {c.ticker && <span className="scg-ticker">{c.ticker}</span>}
+                  {c.ticker && (
+                    <span className={`scg-ticker ${c.market === 'US' ? 'is-us-ticker' : ''}`}>
+                      {c.ticker}
+                    </span>
+                  )}
                   <ChevronRight size={14} className="scg-muted-icon" />
                 </button>
               ))}
@@ -260,6 +264,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
                 >
                   <Building2 size={13} className="scg-muted-icon" />
                   <span className="scg-list-item-main">{c.name}</span>
+                  {c.market === 'US' && <span className="scg-ticker is-us-ticker">{c.ticker}</span>}
                   <span className="scg-tag-xs">{lookups.indById.get(c.primary_industry_id)?.name}</span>
                   <ChevronRight size={14} className="scg-muted-icon" />
                 </button>
@@ -285,12 +290,20 @@ export function InspectorPanel(props: InspectorPanelProps) {
           <div className="scg-entity-eyebrow">
             <span className="scg-swatch-dot" style={{ background: primaryInd?.color || '#475569' }} />
             <span>{primaryInd?.name || comp.primary_industry_id}</span>
-            {comp.market && <span className="scg-tag-xs">{comp.market}</span>}
+            {comp.market === 'US' ? (
+              <span className="scg-us-market-tag">美股 US</span>
+            ) : (
+              comp.market && <span className="scg-tag-xs">{comp.market}</span>
+            )}
           </div>
           <div className="scg-entity-title-row">
             <div className="scg-title-with-ticker">
               <h2>{comp.name}</h2>
-              {comp.ticker && <span className="scg-ticker-lg">{comp.ticker}</span>}
+              {comp.ticker && (
+                <span className={`scg-ticker-lg ${comp.market === 'US' ? 'is-us-ticker' : ''}`}>
+                  {comp.ticker}
+                </span>
+              )}
             </div>
             <div className="scg-icon-btn-group">
               <button type="button" className="scg-btn-icon" title="編輯公司" onClick={() => props.onEditCompany(comp)}>

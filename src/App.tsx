@@ -1018,7 +1018,7 @@ function SupplyChainWorkbench() {
   };
 
   const handleResetSeed = async () => {
-    if (!window.confirm('將您的工作區重設回預設的 13 大產業（151 家公司）完整範例資料嗎？')) {
+    if (!window.confirm('將您的工作區重設回預設的 13 大產業完整範例資料（含台美股供應鏈）嗎？')) {
       return;
     }
     const user = await ensureSignedIn();
@@ -1583,7 +1583,10 @@ function SupplyChainWorkbench() {
                   zoomable
                   nodeColor={(n) => {
                     if (n.type === 'industryNode') return '#CBD5E1';
-                    if (n.type === 'companyNode') return '#475569';
+                    if (n.type === 'companyNode') {
+                      const market = (n.data as { company?: { market?: string } })?.company?.market;
+                      return market === 'US' ? '#DC2626' : '#475569';
+                    }
                     return '#1D4ED8';
                   }}
                   maskColor="rgba(241, 245, 249, 0.72)"
@@ -1605,6 +1608,9 @@ function SupplyChainWorkbench() {
                 <span className="scg-legend-item">
                   <i className="scg-line-sample line-disrupted" /> 斷鏈／停供
                 </span>
+                <span className="scg-legend-item">
+                  <i className="scg-us-ring-sample" /> 美股廠商
+                </span>
               </>
             ) : (
               <>
@@ -1622,6 +1628,9 @@ function SupplyChainWorkbench() {
                 </span>
                 <span className="scg-legend-item">
                   <i className="scg-line-sample line-cascade" /> 下游連帶波及
+                </span>
+                <span className="scg-legend-item">
+                  <i className="scg-us-ring-sample" /> 美股廠商
                 </span>
               </>
             )}

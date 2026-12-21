@@ -39,6 +39,7 @@ export const part3PowerTradFin: SeedBundle = {
     // Automotive
     { id: 'cat_auto_parts', name: '車用零組件 (端子／齒輪／鈑金／輪胎)', stage: 'component', desc: '車用連接器、電動車減速箱齒輪、AM 碰撞件與高性能輪胎' },
     { id: 'cat_ev_oem', name: '電動車與整車製造平台', stage: 'end_product', desc: '台灣自主與跨國合作乘用車／電動車整車組裝整合' },
+    { id: 'cat_us_auto_oem', name: '全球電動車與智慧汽車品牌 (美股)', stage: 'end_product', desc: '美股上市軟體定義汽車 (SDV)、ADAS 與車用乙太網架構整車品牌' },
 
     // Transport & Aerospace
     { id: 'cat_ocean_freight', name: '遠洋貨櫃與散裝海運運力', stage: 'end_product', desc: '跨洲電子與製造業貨櫃海運、原物料散裝船運服務' },
@@ -51,6 +52,7 @@ export const part3PowerTradFin: SeedBundle = {
     { id: 'cat_fin_holding', name: '金控聯貸、資本市場與設備租賃', stage: 'end_product', desc: '科技擴廠與綠能專案融資、壽險資金、證券承銷與中小企業租賃' },
     { id: 'cat_telecom_idc', name: '電信網路與 AI 算力資料中心 (IDC)', stage: 'end_product', desc: '5G 電信骨幹、企業雲端與國內 AI 算力中心維運' },
     { id: 'cat_consumer_prop', name: '民生食品、機能紡織、遊戲與營建', stage: 'end_product', desc: '零售食品通路、國際品牌機能成衣、線上博弈遊戲與住宅商辦建案' },
+    { id: 'cat_us_cloud_eco', name: '全球雲端、串流影音與智慧家庭生態 (美股)', stage: 'end_product', desc: '美股科技巨頭 Smart TV / OTT 影音平台、Matter 智慧家庭與雲端生態' },
   ],
 
   companies: [
@@ -70,6 +72,9 @@ export const part3PowerTradFin: SeedBundle = {
     { id: 'co_hota', name: '和大', ticker: '1536.TW', primary: 'ind_auto', secondary: ['ind_auto', 'ind_robotics'], fin: '電動車減速齒輪箱龍頭，並跨足機器人齒輪與半導體封測設備', notes: '美系電動車減速齒輪主力，利用精密齒輪加工技術延伸至機器人領域。' },
     { id: 'co_cst', name: '正新', ticker: '2105.TW', primary: 'ind_auto', secondary: ['ind_auto'], fin: '全球前十大輪胎廠 (瑪吉斯 MAXXIS)，切入電動車低滾阻專用胎', notes: '供應海內外整車廠 OE 原廠配胎與售後市場。' },
     { id: 'co_yulon', name: '裕隆', ticker: '2201.TW', primary: 'ind_auto', secondary: ['ind_auto', 'ind_fin_consumer'], fin: '台灣最大整車製造與移動服務集團，與鴻海合資鴻華先進打造 n7 電動車平台', notes: '匯聚敬鵬車用 PCB、國巨車規 MLCC、強茂 SiC、友達智慧座艙、亞光鏡頭與貿聯線束。' },
+    // US Stock EV / SDV Automakers (Automotive Ethernet & Robotics TSN)
+    { id: 'co_tsla', name: '特斯拉 (Tesla)', ticker: 'TSLA', market: 'US', primary: 'ind_auto', secondary: ['ind_robotics', 'ind_ai_server'], fin: '美股全球電動車、軟體定義汽車 (SDV) 與 Optimus 人形機器人領導廠', notes: '車用區域乙太網架構與機器人即時通訊生態推進車規乙太網 PHY／交換器需求，並串接台廠和大、貿聯-KY、亞光、胡連與強茂。' },
+    { id: 'co_ford', name: '福特 (Ford)', ticker: 'F', market: 'US', primary: 'ind_auto', secondary: ['ind_auto'], fin: '美股北美傳統與電動車大廠，加速導入 SDV 車用乙太網區域控制架構', notes: '次世代 ADAS 與智慧座艙導入 1G/2.5GBASE-T1 車用乙太網與 ASIL-D 交換晶片方案，並採購台廠車用端子與精密零組件。' },
 
     // --- Shipping, Aviation & Aerospace Defense ---
     { id: 'co_evergreen', name: '長榮', ticker: '2603.TW', primary: 'ind_shipping', secondary: ['ind_transport'], fin: '全球前七大貨櫃航商，新世代甲醇雙燃料大船成本優勢居冠，高殖利率指標', notes: '承運亞洲至歐美電子科技與製造業出口貨櫃，具顯著運價彈性。' },
@@ -111,6 +116,9 @@ export const part3PowerTradFin: SeedBundle = {
     { id: 'co_igs', name: '鈊象', ticker: '3293.TW', primary: 'ind_telecom_consumer', secondary: ['ind_fin_consumer'], fin: '台灣線上遊戲授權股王，毛利率逾 95%，東南亞與歐美博弈授權高成長（精選標的）', notes: '高獲利輕資產數位內容龍頭，仰賴雲端資料中心與電信網路提供全球即時連線。' },
     { id: 'co_highwealth', name: '興富發', ticker: '2542.TW', primary: 'ind_telecom_consumer', secondary: ['ind_materials', 'ind_fin_consumer'], fin: '台灣推案規模最大建商，佈局全台科技園區周邊住宅與頂級商辦', notes: '上游採購台泥水泥與鋼材，並串接公股與民營金控土地建築融資。' },
     { id: 'co_huaku', name: '華固', ticker: '2548.TW', primary: 'ind_telecom_consumer', secondary: ['ind_materials', 'ind_fin_consumer'], fin: '北台灣高毛利指標商辦與精品住宅建商，深受科技業總部青睞', notes: '與興富發並列營建雙指標，承接 AI 科技大廠廠辦與商辦開發需求。' },
+    // US Stock Cloud / Smart Home / Streaming Ecosystems (supplied by Realtek & Taiwan AI/Networking)
+    { id: 'co_amzn', name: '亞馬遜 (Amazon)', ticker: 'AMZN', market: 'US', primary: 'ind_telecom_consumer', secondary: ['ind_ai_server', 'ind_networking'], fin: '美股 AWS 雲端算力、Fire TV 串流與 Echo／Ring／eero 智慧家庭巨頭', notes: '智慧家庭終端（Matter／BLE／Wi-Fi IoT）與 Fire TV 影音生態採用瑞昱 Ameba IoT 與多媒體／Wi-Fi 晶片；AWS 雲端 AI 伺服器與交換器由緯穎、世芯-KY、智邦供應。' },
+    { id: 'co_googl', name: 'Google (Alphabet)', ticker: 'GOOGL', market: 'US', primary: 'ind_telecom_consumer', secondary: ['ind_ai_server', 'ind_networking'], fin: '美股 Google TV 影音平台、Nest 智慧家庭與雲端 AI 基礎設施巨頭', notes: '瑞昱 RTD 系列邊緣 AI 機上盒與智慧電視 SoC 官方完整支援 Google TV／Android TV 認證生態，並以 Ameba Matter 晶片切入 Nest 智慧家庭；資料中心串接廣達／智邦。' },
   ],
 
   lines: [
@@ -130,6 +138,8 @@ export const part3PowerTradFin: SeedBundle = {
     { id: 'pl_hota_gear', company: 'co_hota', cat: 'cat_auto_parts', name: '電動車減速齒輪箱與精密齒輪', rev: 'EV 傳動龍頭' },
     { id: 'pl_cst_tire', company: 'co_cst', cat: 'cat_auto_parts', name: '電動車低滾阻與乘用車輪胎', rev: '全球前十胎廠' },
     { id: 'pl_yulon_ev', company: 'co_yulon', cat: 'cat_ev_oem', name: '電動車 (n7) 與整車製造平台', rev: '台灣整車樞紐' },
+    { id: 'pl_tsla_ev', company: 'co_tsla', cat: 'cat_us_auto_oem', name: 'SDV 電動車平台與 Optimus 人形機器人', rev: '美股電動車龍頭' },
+    { id: 'pl_ford_ev', company: 'co_ford', cat: 'cat_us_auto_oem', name: '次世代電動車與車用乙太網區域架構', rev: '美股北美車廠主力' },
 
     // Transport & Aerospace
     { id: 'pl_evergreen_ship', company: 'co_evergreen', cat: 'cat_ocean_freight', name: '跨洲遠洋貨櫃海運船隊', rev: '全球前七航商' },
@@ -171,6 +181,8 @@ export const part3PowerTradFin: SeedBundle = {
     { id: 'pl_igs_game', company: 'co_igs', cat: 'cat_consumer_prop', name: '全球線上博弈遊戲雲端授權平台', rev: '毛利率 >95%' },
     { id: 'pl_highwealth_dev', company: 'co_highwealth', cat: 'cat_consumer_prop', name: '科技廊帶住宅與商辦開發', rev: '營建推案王' },
     { id: 'pl_huaku_dev', company: 'co_huaku', cat: 'cat_consumer_prop', name: '科技園區頂級廠辦與商辦開發', rev: '高毛利商辦建商' },
+    { id: 'pl_amzn_eco', company: 'co_amzn', cat: 'cat_us_cloud_eco', name: 'Fire TV / Echo / eero 智慧家庭與 AWS 算力', rev: '美股雲端＋智慧家庭' },
+    { id: 'pl_googl_eco', company: 'co_googl', cat: 'cat_us_cloud_eco', name: 'Google TV 串流生態、Nest 與雲端資料中心', rev: '美股 TV OS＋AI 巨頭' },
   ],
 
   gens: [
@@ -190,6 +202,8 @@ export const part3PowerTradFin: SeedBundle = {
     { id: 'pg_hota_ev', line: 'pl_hota_gear', name: '電動車高精密減速齒輪箱', spec: 'EV-Gearbox', release: '2025 Q1' },
     { id: 'pg_cst_ev', line: 'pl_cst_tire', name: '電動車專用低噪音耐磨輪胎', spec: 'EV-Tire-OE', release: '量產' },
     { id: 'pg_yulon_n7', line: 'pl_yulon_ev', name: '國產電動車平台與整車製造', spec: 'EV-Vehicle-TW', release: '2025 Q1' },
+    { id: 'pg_tsla_sdv', line: 'pl_tsla_ev', name: 'SDV 車用區域乙太網平台與 Optimus', spec: 'EV-SDV-US', release: '2025 Q2' },
+    { id: 'pg_ford_sdv', line: 'pl_ford_ev', name: '次世代電動車 ADAS 與座艙乙太網平台', spec: 'EV-SDV-US', release: '2025 Q2' },
 
     // Transport & Aerospace
     { id: 'pg_evergreen_24k', line: 'pl_evergreen_ship', name: '24,000 TEU 環保遠洋貨櫃運力', spec: 'Ocean-Container', release: '量產' },
@@ -210,7 +224,7 @@ export const part3PowerTradFin: SeedBundle = {
     // Financials & Leasing
     { id: 'pg_fubon_syn', line: 'pl_fubon_fin', name: 'AI 基建與高科技大型企業聯貸', spec: 'Fin-Corp-Syndicate', release: '常態營運' },
     { id: 'pg_cathay_green', line: 'pl_cathay_fin', name: '離岸風電與永續綠能專案融資', spec: 'Fin-Green-Project', release: '常態營運' },
-    { id: 'pg_ctbc_cross', line: 'pl_ctbc_fin', name: '跨境企金聯貸與信用卡消費收單', spec: 'Fin-Corp-Syndicate', release: '常態營運' },
+    { id: 'pg_ctbc_cross', line: 'pl_ctbc_fin', name: '跨境企金聯貸與信用卡消費金流', spec: 'Fin-Corp-Syndicate', release: '常態營運' },
     { id: 'pg_mega_fx', line: 'pl_mega_fin', name: '美元外匯清算與科技出口聯貸', spec: 'Fin-Corp-Syndicate', release: '常態營運' },
     { id: 'pg_yuanta_cap', line: 'pl_yuanta_fin', name: '資本市場籌資、ETF 與期貨造市', spec: 'Fin-Capital-Mkt', release: '常態營運' },
     { id: 'pg_sinopac_pv', line: 'pl_sinopac_fin', name: '太陽能光電案場融資專案', spec: 'Fin-Green-Project', release: '常態營運' },
@@ -231,6 +245,8 @@ export const part3PowerTradFin: SeedBundle = {
     { id: 'pg_igs_cloud', line: 'pl_igs_game', name: '歐美東南亞雲端遊戲授權平台', spec: 'Gaming-Cloud-IP', release: '常態營運' },
     { id: 'pg_highwealth_prj', line: 'pl_highwealth_dev', name: '全台科技園區商辦與大型建案', spec: 'Prop-Dev-TW', release: '常態營運' },
     { id: 'pg_huaku_off', line: 'pl_huaku_dev', name: '北台灣科技總部頂級商辦', spec: 'Prop-Dev-TW', release: '常態營運' },
+    { id: 'pg_amzn_devices', line: 'pl_amzn_eco', name: 'Fire TV / Echo / eero 智慧家庭與 AWS', spec: 'US-SmartHome-Cloud', release: '2025 Q2' },
+    { id: 'pg_googl_tv_nest', line: 'pl_googl_eco', name: 'Google TV 認證生態、Nest 與雲端 AI', spec: 'US-SmartHome-Cloud', release: '2025 Q2' },
   ],
 
   edges: [
@@ -255,6 +271,15 @@ export const part3PowerTradFin: SeedBundle = {
     { id: 'e_hulan_yulon', from: 'pg_hulan_hv', to: 'pg_yulon_n7', role: 'primary', share: 60, diff: 'medium', qual: 6, source: '車用端子連接器' },
     { id: 'e_hota_yulon', from: 'pg_hota_ev', to: 'pg_yulon_n7', role: 'primary', share: 65, diff: 'high', qual: 9, source: '電動車減速齒輪' },
     { id: 'e_cst_yulon', from: 'pg_cst_ev', to: 'pg_yulon_n7', role: 'primary', share: 60, diff: 'low', qual: 3, source: '原廠 OE 配胎' },
+    // Realtek Automotive Ethernet & Taiwan EV chain -> Yulon / US Auto OEMs (Tesla, Ford)
+    { id: 'e_realtek_yulon', from: 'pg_realtek_auto_t1', to: 'pg_yulon_n7', role: 'primary', share: 55, diff: 'high', qual: 12, source: '車用 1G/2.5GBASE-T1 乙太網 PHY' },
+    { id: 'e_realtek_tsla_auto', from: 'pg_realtek_auto_asild', to: 'pg_tsla_sdv', status: 'qualification', role: 'secondary', share: 30, diff: 'high', qual: 12, conf: 'likely', source: 'SDV 車用 ASIL-D 乙太網與機器人 TSN 生態' },
+    { id: 'e_realtek_ford_auto', from: 'pg_realtek_auto_t1', to: 'pg_ford_sdv', role: 'primary', share: 45, diff: 'high', qual: 12, source: '北美車廠 SDV 車用乙太網 PHY' },
+    { id: 'e_realtek_ford_asild', from: 'pg_realtek_auto_asild', to: 'pg_ford_sdv', status: 'qualification', role: 'secondary', share: 35, diff: 'high', qual: 12, conf: 'likely', source: '車規 ASIL-D 區域乙太網交換晶片' },
+    { id: 'e_hota_tsla', from: 'pg_hota_ev', to: 'pg_tsla_sdv', role: 'primary', share: 55, diff: 'high', qual: 9, source: '美系電動車減速齒輪主力' },
+    { id: 'e_bizlink_tsla', from: 'pg_bizlink_aec', to: 'pg_tsla_sdv', role: 'primary', share: 50, diff: 'high', qual: 9, source: '電動車高壓與資料線束' },
+    { id: 'e_asiaopt_tsla', from: 'pg_asiaopt_adas', to: 'pg_tsla_sdv', role: 'primary', share: 50, diff: 'high', qual: 9, source: '車載 ADAS 玻璃鏡頭' },
+    { id: 'e_hulan_ford', from: 'pg_hulan_hv', to: 'pg_ford_sdv', role: 'secondary', share: 35, diff: 'medium', qual: 6, source: '車用端子與高壓連接器' },
 
     // --- Transport & Aerospace (Materials + AI Server -> Shipping / Aviation / Aerospace) ---
     { id: 'e_gm_aidc', from: 'pg_gm_aero', to: 'pg_aidc_engine', role: 'sole', share: 75, diff: 'critical', qual: 12, source: '航太認證合金鋼' },
@@ -279,6 +304,17 @@ export const part3PowerTradFin: SeedBundle = {
     { id: 'e_gigabyte_cht', from: 'pg_gigabyte_gb200', to: 'pg_cht_ai_idc', role: 'primary', share: 50, diff: 'medium', qual: 4, source: '主權 AI 算力機櫃部署' },
     { id: 'e_asus_twm', from: 'pg_asus_gb200', to: 'pg_twm_ai_idc', role: 'primary', share: 55, diff: 'medium', qual: 4, source: '企業 AI 雲端算力合作' },
     { id: 'e_cht_igs', from: 'pg_cht_ai_idc', to: 'pg_igs_cloud', role: 'primary', share: 60, diff: 'low', qual: 2, source: '遊戲平台雲端機房骨幹' },
+
+    // Realtek Multimedia & Edge AI IoT + Taiwan AI/Networking -> US Cloud / Smart Home Ecosystems
+    { id: 'e_realtek_amzn_iot', from: 'pg_realtek_wifi8_iot', to: 'pg_amzn_devices', role: 'primary', share: 45, diff: 'medium', qual: 6, source: 'Ameba IoT／Matter 供應 Echo／Ring 生態' },
+    { id: 'e_realtek_amzn_tv', from: 'pg_realtek_tv_disp', to: 'pg_amzn_devices', role: 'secondary', share: 35, diff: 'medium', qual: 6, source: 'Fire TV 智慧電視與串流顯示晶片' },
+    { id: 'e_realtek_googl_tv', from: 'pg_realtek_tv_disp', to: 'pg_googl_tv_nest', role: 'primary', share: 55, diff: 'medium', qual: 6, source: 'Google TV／Android TV 官方認證 RTD 邊緣 AI SoC' },
+    { id: 'e_realtek_googl_iot', from: 'pg_realtek_wifi8_iot', to: 'pg_googl_tv_nest', role: 'primary', share: 45, diff: 'medium', qual: 6, source: 'Matter over Thread／Ameba IoT 供應 Nest 生態' },
+    { id: 'e_alchip_amzn', from: 'pg_alchip_t3', to: 'pg_amzn_devices', role: 'primary', share: 75, diff: 'critical', qual: 12, source: 'AWS Trainium 客製化 AI ASIC 設計' },
+    { id: 'e_wiwynn_amzn', from: 'pg_wiwynn_gb200', to: 'pg_amzn_devices', role: 'primary', share: 55, diff: 'high', qual: 6, source: 'AWS 雲端 AI 伺服器整機櫃' },
+    { id: 'e_accton_amzn', from: 'pg_accton_800g', to: 'pg_amzn_devices', role: 'primary', share: 55, diff: 'high', qual: 6, source: 'AWS 800G 資料中心交換器' },
+    { id: 'e_quanta_googl', from: 'pg_quanta_gb200', to: 'pg_googl_tv_nest', role: 'primary', share: 50, diff: 'high', qual: 6, source: 'Google 雲端 AI 伺服器機櫃' },
+    { id: 'e_accton_googl', from: 'pg_accton_800g', to: 'pg_googl_tv_nest', role: 'primary', share: 45, diff: 'high', qual: 6, source: '雲端 800G 高速交換器' },
 
     // Materials & Opto -> Consumer, Textile & Construction
     { id: 'e_fcfa_eclat', from: 'pg_fcfa_abs', to: 'pg_eclat_func', role: 'primary', share: 55, diff: 'medium', qual: 3, source: '尼龍／化纖紡織原料' },

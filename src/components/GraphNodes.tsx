@@ -109,10 +109,13 @@ export function CompanyNode({ id, data }: NodeProps) {
               ? 'state-substitute'
               : '';
 
+  const isUsStock = c.market === 'US';
+
   return (
     <div
       className={[
         'scg-company-node',
+        isUsStock ? 'is-us-stock' : '',
         d.isExpanded ? 'is-expanded' : 'is-collapsed',
         healthClass,
         d.dimmed ? 'is-dimmed' : '',
@@ -148,7 +151,11 @@ export function CompanyNode({ id, data }: NodeProps) {
           <div className="scg-company-name-row">
             <span className={`scg-health-dot dot-${c.health_status}`} title={HEALTH_LABELS[c.health_status]} />
             <span className="scg-company-name">{c.name}</span>
-            {c.ticker && <span className="scg-ticker">{c.ticker}</span>}
+            {c.ticker && (
+              <span className={`scg-ticker ${isUsStock ? 'is-us-ticker' : ''}`} title={isUsStock ? '美股上市廠商 (US)' : undefined}>
+                {c.ticker}
+              </span>
+            )}
           </div>
           <div className="scg-company-meta-row">
             <span>{d.lineCount} 產品線 · {d.genCount} 世代</span>
