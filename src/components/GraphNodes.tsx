@@ -8,6 +8,7 @@ import {
   Layers,
   ShieldCheck,
 } from 'lucide-react';
+import { memo } from 'react';
 import type {
   CompanyNodeData,
   IndustryNodeData,
@@ -23,7 +24,7 @@ function focusRelationClass(rel: IndustryNodeData['focusRelation']): string {
   return '';
 }
 
-export function IndustryNode({ id, data }: NodeProps) {
+export const IndustryNode = memo(function IndustryNode({ id, data }: NodeProps) {
   const d = data as IndustryNodeData;
   const ind = d.industry;
 
@@ -90,9 +91,9 @@ export function IndustryNode({ id, data }: NodeProps) {
       />
     </div>
   );
-}
+});
 
-export function CompanyNode({ id, data }: NodeProps) {
+export const CompanyNode = memo(function CompanyNode({ id, data }: NodeProps) {
   const d = data as CompanyNodeData;
   const c = d.company;
 
@@ -226,9 +227,9 @@ export function CompanyNode({ id, data }: NodeProps) {
       />
     </div>
   );
-}
+});
 
-export function ProductGenNode({ data }: NodeProps) {
+export const ProductGenNode = memo(function ProductGenNode({ data }: NodeProps) {
   const d = data as ProductGenNodeData;
   const g = d.generation;
 
@@ -308,7 +309,7 @@ export function ProductGenNode({ data }: NodeProps) {
       />
     </div>
   );
-}
+});
 
 export const customNodeTypes = {
   industryNode: IndustryNode,

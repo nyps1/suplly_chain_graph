@@ -11,6 +11,7 @@ import type {
   SupplyEdge,
   TierResult,
 } from '../../shared/types';
+import type { FlowEdgeSpec } from '../components/EdgeFlowCanvas';
 import { ROLE_LABELS } from './labels';
 
 export type EdgeDisplayMode = 'smart' | 'focus' | 'all';
@@ -32,8 +33,6 @@ export interface EdgeFocusOptions {
   edgeDisplayMode: EdgeDisplayMode;
   selectedNodeId: string | null;
   selectedEdgeId: string | null;
-  hoveredNodeId: string | null;
-  hoveredEdgeId: string | null;
   hasTierMode: boolean;
   hasDisruptionMode: boolean;
 }
@@ -950,7 +949,7 @@ export function buildNestedGraphElements(
       source: bucket.source,
       target: bucket.target,
       type: 'default',
-      animated: baseAnimated,
+      animated: false,
       zIndex: 3,
       data: {
         underlyingEdgeIds: bucket.edges.map((e) => e.id),
@@ -980,10 +979,46 @@ export function buildNestedGraphElements(
 }
 
 const EDGE_LABEL_FONT = "'JetBrains Mono', 'Noto Sans TC', monospace";
+const LABEL_PADDING_ACTIVE: [number, number] = [6, 3];
+const LABEL_PADDING_COMPACT: [number, number] = [5, 2];
+
+const markerCache = new Map<string, { type: MarkerType; color: string; width: number; height: number }>();
+function getArrowMarker(color: string, size: number) {
+  const key = `${color}:${size}`;
+  let m = markerCache.get(key);
+  if (!m) {
+    m = { type: MarkerType.ArrowClosed, color, width: size, height: size };
+    markerCache.set(key, m);
+  }
+  return m;
+}
+
+const labelStyleCache = new Map<string, { fill: string; fontSize: number; fontWeight: number; fontFamily: string }>();
+function getLabelStyle(fill: string, fontSize: number) {
+  const key = `${fill}:${fontSize}`;
+  let s = labelStyleCache.get(key);
+  if (!s) {
+    s = { fill, fontSize, fontWeight: 600, fontFamily: EDGE_LABEL_FONT };
+    labelStyleCache.set(key, s);
+  }
+  return s;
+}
+
+const labelBgCache = new Map<string, { fill: string; fillOpacity: number; stroke: string; strokeWidth: number }>();
+function getLabelBgStyle(fill: string, stroke: string, fillOpacity: number, strokeWidth: number) {
+  const key = `${fill}:${stroke}:${fillOpacity}:${strokeWidth}`;
+  let s = labelBgCache.get(key);
+  if (!s) {
+    s = { fill, fillOpacity, stroke, strokeWidth };
+    labelBgCache.set(key, s);
+  }
+  return s;
+}
 
 /**
- * Fast O(V + E) visual styling pass that separates interactive hover/selection/edge-mode
- * transitions from structural layout computation.
+ * Fast O(V + E) click-focus visual styling pass.
+ * Keeps ALL SVG edges static (animated: false) and emits lightweight FlowEdgeSpec items
+ * for the 60fps HTML5 Canvas overlay, while preserving object identity on unchanged nodes.
  */
 export function applyGraphFocusAndEdgeUX(
   base: BaseGraphLayout,
@@ -991,41 +1026,23 @@ export function applyGraphFocusAndEdgeUX(
 ): {
   nodes: AppGraphNode[];
   edges: AppGraphEdge[];
+  flowEdges: FlowEdgeSpec[];
   selectedFocusSummary: FocusSummary | null;
 } {
   const edgeById = new Map(base.edges.map((e) => [e.id, e]));
 
-  const validHoveredEdgeId =
-    opts.hoveredEdgeId && edgeById.has(opts.hoveredEdgeId) ? opts.hoveredEdgeId : null;
-  const validHoveredNodeId =
-    opts.hoveredNodeId && base.descendantsByNodeId.has(opts.hoveredNodeId) ? opts.hoveredNodeId : null;
   const validSelectedEdgeId =
     opts.selectedEdgeId && edgeById.has(opts.selectedEdgeId) ? opts.selectedEdgeId : null;
   const validSelectedNodeId =
     opts.selectedNodeId && base.descendantsByNodeId.has(opts.selectedNodeId) ? opts.selectedNodeId : null;
 
-  // Active visual focus priority: hovered edge > hovered node > selected edge > selected node
-  let activeEdgeId: string | null = null;
-  let activeNodeId: string | null = null;
-  let isHoverPreview = false;
-
-  if (validHoveredEdgeId) {
-    activeEdgeId = validHoveredEdgeId;
-    isHoverPreview = validHoveredEdgeId !== validSelectedEdgeId;
-  } else if (validHoveredNodeId) {
-    activeNodeId = validHoveredNodeId;
-    isHoverPreview = validHoveredNodeId !== validSelectedNodeId;
-  } else if (validSelectedEdgeId) {
-    activeEdgeId = validSelectedEdgeId;
-  } else if (validSelectedNodeId) {
-    activeNodeId = validSelectedNodeId;
-  }
-
+  const activeEdgeId = validSelectedEdgeId;
+  const activeNodeId = activeEdgeId ? null : validSelectedNodeId;
   const hasFocus = activeNodeId !== null || activeEdgeId !== null;
   const isExpandedView = opts.expandedCount > 0;
   const hasAnalysisMode = opts.hasTierMode || opts.hasDisruptionMode;
 
-  // Compute directional relations for active visual focus
+  // Compute directional relations for click-focused node or edge
   type EdgeDir = 'upstream' | 'downstream' | 'internal' | 'edge';
   const edgeDirectionMap = new Map<string, EdgeDir>();
   const upstreamNeighborIds = new Set<string>();
@@ -1033,59 +1050,46 @@ export function applyGraphFocusAndEdgeUX(
   const focusSelfIds = new Set<string>();
   let activeInternalCount = 0;
 
+  let selectedFocusSummary: FocusSummary | null = null;
+
   if (activeNodeId) {
     const focusSet = base.descendantsByNodeId.get(activeNodeId) ?? new Set([activeNodeId]);
     for (const id of focusSet) focusSelfIds.add(id);
 
+    let up = 0;
+    let down = 0;
     for (const edge of base.edges) {
       const srcIn = focusSet.has(edge.source);
       const tgtIn = focusSet.has(edge.target);
       if (!srcIn && tgtIn) {
         edgeDirectionMap.set(edge.id, 'upstream');
         upstreamNeighborIds.add(edge.source);
+        up += 1;
       } else if (srcIn && !tgtIn) {
         edgeDirectionMap.set(edge.id, 'downstream');
         downstreamNeighborIds.add(edge.target);
+        down += 1;
       } else if (srcIn && tgtIn) {
         edgeDirectionMap.set(edge.id, 'internal');
         activeInternalCount += 1;
       }
     }
+
+    selectedFocusSummary = {
+      label: base.nodeLabelById.get(activeNodeId) ?? activeNodeId,
+      upstreamCount: up,
+      downstreamCount: down,
+      internalCount: activeInternalCount,
+      isEdge: false,
+    };
   } else if (activeEdgeId) {
     const focusedEdge = edgeById.get(activeEdgeId);
     if (focusedEdge) {
       edgeDirectionMap.set(focusedEdge.id, 'edge');
       upstreamNeighborIds.add(focusedEdge.source);
       downstreamNeighborIds.add(focusedEdge.target);
-    }
-  }
-
-  // Compute persistent FocusSummary for the selected item (so top-left banner stays stable while hovering)
-  let selectedFocusSummary: FocusSummary | null = null;
-  if (validSelectedNodeId) {
-    const selSet = base.descendantsByNodeId.get(validSelectedNodeId) ?? new Set([validSelectedNodeId]);
-    let up = 0;
-    let down = 0;
-    let internal = 0;
-    for (const edge of base.edges) {
-      const srcIn = selSet.has(edge.source);
-      const tgtIn = selSet.has(edge.target);
-      if (!srcIn && tgtIn) up += 1;
-      else if (srcIn && !tgtIn) down += 1;
-      else if (srcIn && tgtIn) internal += 1;
-    }
-    selectedFocusSummary = {
-      label: base.nodeLabelById.get(validSelectedNodeId) ?? validSelectedNodeId,
-      upstreamCount: up,
-      downstreamCount: down,
-      internalCount: internal,
-      isEdge: false,
-    };
-  } else if (validSelectedEdgeId) {
-    const selEdge = edgeById.get(validSelectedEdgeId);
-    if (selEdge) {
-      const srcLabel = base.nodeLabelById.get(selEdge.source) ?? selEdge.source;
-      const tgtLabel = base.nodeLabelById.get(selEdge.target) ?? selEdge.target;
+      const srcLabel = base.nodeLabelById.get(focusedEdge.source) ?? focusedEdge.source;
+      const tgtLabel = base.nodeLabelById.get(focusedEdge.target) ?? focusedEdge.target;
       selectedFocusSummary = {
         label: `${srcLabel} → ${tgtLabel}`,
         upstreamCount: 1,
@@ -1098,75 +1102,96 @@ export function applyGraphFocusAndEdgeUX(
 
   // Keep ancestor containers of focused & neighbor nodes bright so expanded frames never look patchy
   const brightContainerIds = new Set<string>();
-  const markBrightAncestors = (id: string) => {
-    const ancs = base.ancestorsByNodeId.get(id);
-    if (!ancs) return;
-    for (const a of ancs) brightContainerIds.add(a);
-  };
-  for (const id of focusSelfIds) markBrightAncestors(id);
-  for (const id of upstreamNeighborIds) markBrightAncestors(id);
-  for (const id of downstreamNeighborIds) markBrightAncestors(id);
+  if (hasFocus) {
+    const markBrightAncestors = (id: string) => {
+      const ancs = base.ancestorsByNodeId.get(id);
+      if (!ancs) return;
+      for (const a of ancs) brightContainerIds.add(a);
+    };
+    for (const id of focusSelfIds) markBrightAncestors(id);
+    for (const id of upstreamNeighborIds) markBrightAncestors(id);
+    for (const id of downstreamNeighborIds) markBrightAncestors(id);
+  }
 
-  // Soft-dim non-neighbor nodes ONLY on pinned click selection (never on mouse-sweep hover to avoid flicker!)
-  const shouldSoftDimNodes = hasFocus && !isHoverPreview && !hasAnalysisMode;
+  const shouldSoftDimNodes = hasFocus && !hasAnalysisMode;
 
-  const styledNodes: AppGraphNode[] = base.nodes.map((node) => {
-    const isSelected = validSelectedNodeId === node.id;
-    const isUp = upstreamNeighborIds.has(node.id);
-    const isDown = downstreamNeighborIds.has(node.id);
-    const isSelf = focusSelfIds.has(node.id);
+  // Preserve exact node object references whenever visual state matches base.nodes
+  const styledNodes: AppGraphNode[] = hasFocus
+    ? base.nodes.map((node) => {
+        const isSelected = validSelectedNodeId === node.id;
+        const isUp = upstreamNeighborIds.has(node.id);
+        const isDown = downstreamNeighborIds.has(node.id);
+        const isSelf = focusSelfIds.has(node.id);
 
-    let focusRelation: NodeFocusRelation = null;
-    if (isSelf && (activeNodeId === node.id || isSelected)) {
-      focusRelation = 'self';
-    } else if (isUp && isDown) {
-      focusRelation = 'both';
-    } else if (isUp) {
-      focusRelation = 'upstream';
-    } else if (isDown) {
-      focusRelation = 'downstream';
-    }
+        let focusRelation: NodeFocusRelation = null;
+        if (isSelf && (activeNodeId === node.id || isSelected)) {
+          focusRelation = 'self';
+        } else if (isUp && isDown) {
+          focusRelation = 'both';
+        } else if (isUp) {
+          focusRelation = 'upstream';
+        } else if (isDown) {
+          focusRelation = 'downstream';
+        }
 
-    const isRelated = isSelf || isUp || isDown || brightContainerIds.has(node.id);
-    const softDimmed =
-      shouldSoftDimNodes &&
-      !isRelated &&
-      !(node.data.kind === 'industry' && node.data.isExpanded);
+        const isRelated = isSelf || isUp || isDown || brightContainerIds.has(node.id);
+        const softDimmed =
+          shouldSoftDimNodes &&
+          !isRelated &&
+          !(node.data.kind === 'industry' && node.data.isExpanded);
 
-    // Elevate focused / neighbor leaf cards slightly above sibling cards while staying below active edges (25)
-    let zIndex = node.zIndex ?? 4;
-    if (focusRelation && !(node.data.kind === 'industry' && node.data.isExpanded)) {
-      zIndex = node.data.kind === 'generation' ? 14 : 12;
-    }
+        const baseZ = node.zIndex ?? 4;
+        let zIndex = baseZ;
+        if (focusRelation && !(node.data.kind === 'industry' && node.data.isExpanded)) {
+          zIndex = node.data.kind === 'generation' ? 14 : 12;
+        }
 
-    return {
-      ...node,
-      zIndex,
-      data: {
-        ...node.data,
-        isSelected,
-        focusRelation,
-        softDimmed,
-      },
-    } as AppGraphNode;
-  });
+        if (!isSelected && focusRelation === null && !softDimmed && zIndex === baseZ) {
+          return node;
+        }
+
+        return {
+          ...node,
+          zIndex,
+          data: {
+            ...node.data,
+            isSelected,
+            focusRelation,
+            softDimmed,
+          },
+        } as AppGraphNode;
+      })
+    : base.nodes;
 
   const activeFocusedEdgeCount = edgeDirectionMap.size;
+  const flowEdges: FlowEdgeSpec[] = [];
+  let flowSeq = 0;
+
+  const enqueueFlow = (edge: AppGraphEdge, color: string, speed: number) => {
+    flowEdges.push({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      color,
+      speed,
+      phaseOffset: (flowSeq++ * 0.381966011) % 1,
+    });
+  };
 
   const styledEdges: AppGraphEdge[] = base.edges.map((edge) => {
     const d = edge.data!;
     const dir = edgeDirectionMap.get(edge.id) ?? null;
-    const isDirectEdgeSelected = validSelectedEdgeId === edge.id || activeEdgeId === edge.id;
+    const isDirectEdgeSelected = validSelectedEdgeId === edge.id;
     const isAlertEdge = d.disruptedCount > 0 || (opts.hasDisruptionMode && d.isSimulatedAffected);
 
-    // 1. Edge is directly part of the active focus (hover or click)
+    // 1. Edge is directly part of the click-focused node or edge
     if (dir !== null) {
       let stroke = d.baseStroke;
       let strokeWidth = Math.max(2.3, d.baseStrokeWidth + 0.5);
       let strokeDasharray = d.baseStrokeDasharray;
-      let animated = true;
-      // On high-degree hub nodes (>5 edges), keep curves clean without stacking pills over intermediate cards;
-      // hovering or clicking any individual edge (dir === 'edge') always reveals its full pill immediately.
+      let emitCanvasFlow = true;
+      let flowSpeed = 0.32;
+
       const allowNodeFocusLabel =
         dir === 'edge' || activeFocusedEdgeCount <= 5 || opts.edgeDisplayMode === 'all';
       let labelText: string | undefined = allowNodeFocusLabel ? d.labelText : undefined;
@@ -1178,6 +1203,7 @@ export function applyGraphFocusAndEdgeUX(
         stroke = '#DC2626';
         strokeWidth = 2.8;
         strokeDasharray = '6 4';
+        flowSpeed = 0.44;
         labelColor = '#B91C1C';
         labelBg = '#FEF2F2';
         labelBorder = '#FCA5A5';
@@ -1185,20 +1211,21 @@ export function applyGraphFocusAndEdgeUX(
       } else if (opts.hasDisruptionMode && d.isSimulatedAffected) {
         stroke = '#EA580C';
         strokeWidth = 2.6;
+        flowSpeed = 0.38;
         labelColor = '#C2410C';
         labelBg = '#FFF7ED';
         labelBorder = '#FDBA74';
         labelText = d.labelText;
       } else if (dir === 'upstream') {
         stroke = '#1D4ED8';
-        strokeWidth = d.soleCount > 0 ? 2.8 : 2.4;
+        strokeWidth = d.soleCount > 0 ? 2.7 : 2.2;
         labelColor = '#1E40AF';
         labelBg = '#EFF6FF';
         labelBorder = '#93C5FD';
         labelText = allowNodeFocusLabel ? `上游 · ${d.labelText}` : undefined;
       } else if (dir === 'downstream') {
         stroke = '#0F766E';
-        strokeWidth = d.soleCount > 0 ? 2.8 : 2.4;
+        strokeWidth = d.soleCount > 0 ? 2.7 : 2.2;
         labelColor = '#115E59';
         labelBg = '#F0FDFA';
         labelBorder = '#5EEAD4';
@@ -1206,7 +1233,7 @@ export function applyGraphFocusAndEdgeUX(
       } else if (dir === 'internal') {
         stroke = '#4F46E5';
         strokeWidth = 2.0;
-        animated = false;
+        emitCanvasFlow = false;
         labelColor = '#3730A3';
         labelBg = '#EEF2FF';
         labelBorder = '#C7D2FE';
@@ -1215,61 +1242,78 @@ export function applyGraphFocusAndEdgeUX(
         // Direct edge focus
         stroke = '#1D4ED8';
         strokeWidth = 3.0;
+        flowSpeed = 0.38;
         labelColor = '#1E3A8A';
         labelBg = '#EFF6FF';
         labelBorder = '#3B82F6';
         labelText = d.labelText;
       }
 
+      if (emitCanvasFlow) {
+        enqueueFlow(edge, stroke, flowSpeed);
+      }
+
       return {
         ...edge,
         hidden: false,
         zIndex: isDirectEdgeSelected ? 30 : 25,
-        animated,
+        animated: false,
         interactionWidth: 18,
         className: 'scg-edge-active',
         label: labelText,
-        labelStyle: {
-          fill: labelColor,
-          fontSize: 10.5,
-          fontWeight: 600,
-          fontFamily: EDGE_LABEL_FONT,
-        },
-        labelBgStyle: {
-          fill: labelBg,
-          fillOpacity: 0.96,
-          stroke: labelBorder,
-          strokeWidth: isDirectEdgeSelected ? 1.5 : 1,
-        },
-        labelBgPadding: [6, 3],
-        labelBgBorderRadius: 4,
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color: stroke,
-          width: 16,
-          height: 16,
-        },
+        labelStyle: labelText ? getLabelStyle(labelColor, 10.5) : undefined,
+        labelBgStyle: labelText
+          ? getLabelBgStyle(labelBg, labelBorder, 0.96, isDirectEdgeSelected ? 1.5 : 1)
+          : undefined,
+        labelBgPadding: labelText ? LABEL_PADDING_ACTIVE : undefined,
+        labelBgBorderRadius: labelText ? 4 : undefined,
+        markerEnd: getArrowMarker(stroke, 16),
         style: {
           stroke,
           strokeWidth,
           strokeDasharray,
-          opacity: 0.98,
+          opacity: 0.96,
         },
       };
     }
 
-    // 2. Something else is focused — fade or hide unrelated edges cleanly
+    // 2. Something else is focused — hide unrelated background edges in smart/focus modes (keep disruption alerts!)
     if (hasFocus) {
-      if (opts.edgeDisplayMode === 'focus' && !(opts.hasDisruptionMode && isAlertEdge)) {
+      if (opts.edgeDisplayMode !== 'all') {
+        if (isAlertEdge) {
+          const alertColor =
+            d.disruptedCount > 0 || (opts.hasDisruptionMode && d.isDirectOriginAffected)
+              ? '#DC2626'
+              : '#EA580C';
+          return {
+            ...edge,
+            hidden: false,
+            animated: false,
+            zIndex: 3,
+            interactionWidth: 0,
+            className: 'scg-edge-ghost',
+            label: undefined,
+            markerEnd: undefined,
+            style: {
+              stroke: alertColor,
+              strokeWidth: 1.7,
+              strokeDasharray: '6 4',
+              opacity: 0.42,
+            },
+          };
+        }
         return {
           ...edge,
           hidden: true,
           animated: false,
           zIndex: 3,
           label: undefined,
+          markerEnd: undefined,
           className: 'scg-edge-ghost',
         };
       }
+
+      // "all" mode with focus: keep ultra-faint background outline without arrows
       return {
         ...edge,
         hidden: false,
@@ -1278,17 +1322,12 @@ export function applyGraphFocusAndEdgeUX(
         interactionWidth: 0,
         className: 'scg-edge-ghost',
         label: undefined,
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color: d.baseStroke,
-          width: 14,
-          height: 14,
-        },
+        markerEnd: undefined,
         style: {
           stroke: d.baseStroke,
-          strokeWidth: 1.15,
+          strokeWidth: 1.1,
           strokeDasharray: d.baseStrokeDasharray,
-          opacity: opts.hasDisruptionMode && isAlertEdge ? 0.24 : 0.05,
+          opacity: isAlertEdge ? 0.35 : 0.08,
         },
       };
     }
@@ -1296,13 +1335,14 @@ export function applyGraphFocusAndEdgeUX(
     // 3. No node/edge focus — Tier or Disruption analysis active
     if (hasAnalysisMode) {
       if (d.baseDimmed) {
-        if (opts.edgeDisplayMode === 'focus') {
+        if (opts.edgeDisplayMode !== 'all') {
           return {
             ...edge,
             hidden: true,
             animated: false,
             zIndex: 3,
             label: undefined,
+            markerEnd: undefined,
             className: 'scg-edge-ghost',
           };
         }
@@ -1314,15 +1354,10 @@ export function applyGraphFocusAndEdgeUX(
           interactionWidth: 0,
           className: 'scg-edge-ghost',
           label: undefined,
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            color: d.baseStroke,
-            width: 14,
-            height: 14,
-          },
+          markerEnd: undefined,
           style: {
             stroke: d.baseStroke,
-            strokeWidth: 1.15,
+            strokeWidth: 1.1,
             strokeDasharray: d.baseStrokeDasharray,
             opacity: 0.06,
           },
@@ -1330,34 +1365,31 @@ export function applyGraphFocusAndEdgeUX(
       }
 
       const isCritical = d.disruptedCount > 0 || (opts.hasDisruptionMode && d.isDirectOriginAffected);
+      if (d.baseAnimated) {
+        enqueueFlow(edge, d.baseStroke, isCritical ? 0.44 : 0.36);
+      }
+
       return {
         ...edge,
         hidden: false,
-        animated: d.baseAnimated,
+        animated: false,
         zIndex: 25,
         interactionWidth: 14,
         className: 'scg-edge-active',
         label: d.labelText,
-        labelStyle: {
-          fill: isCritical ? '#B91C1C' : opts.hasDisruptionMode ? '#C2410C' : '#1E293B',
-          fontSize: 10.5,
-          fontWeight: 600,
-          fontFamily: EDGE_LABEL_FONT,
-        },
-        labelBgStyle: {
-          fill: isCritical ? '#FEF2F2' : '#FFFFFF',
-          fillOpacity: 0.94,
-          stroke: isCritical ? '#FCA5A5' : '#E2E8F0',
-          strokeWidth: 1,
-        },
-        labelBgPadding: [6, 3],
+        labelStyle: getLabelStyle(
+          isCritical ? '#B91C1C' : opts.hasDisruptionMode ? '#C2410C' : '#1E293B',
+          10.5,
+        ),
+        labelBgStyle: getLabelBgStyle(
+          isCritical ? '#FEF2F2' : '#FFFFFF',
+          isCritical ? '#FCA5A5' : '#E2E8F0',
+          0.94,
+          1,
+        ),
+        labelBgPadding: LABEL_PADDING_ACTIVE,
         labelBgBorderRadius: 4,
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color: d.baseStroke,
-          width: 16,
-          height: 16,
-        },
+        markerEnd: getArrowMarker(d.baseStroke, 16),
         style: {
           stroke: d.baseStroke,
           strokeWidth: d.baseStrokeWidth,
@@ -1373,22 +1405,17 @@ export function applyGraphFocusAndEdgeUX(
         return {
           ...edge,
           hidden: false,
-          animated: true,
+          animated: false,
           zIndex: 3,
           interactionWidth: 12,
           className: 'scg-edge-passive',
           label: undefined,
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            color: '#DC2626',
-            width: 14,
-            height: 14,
-          },
+          markerEnd: getArrowMarker('#DC2626', 14),
           style: {
             stroke: '#DC2626',
             strokeWidth: 1.8,
             strokeDasharray: '6 4',
-            opacity: 0.55,
+            opacity: 0.62,
           },
         };
       }
@@ -1398,6 +1425,7 @@ export function applyGraphFocusAndEdgeUX(
         animated: false,
         zIndex: 3,
         label: undefined,
+        markerEnd: undefined,
         className: 'scg-edge-ghost',
       };
     }
@@ -1407,58 +1435,31 @@ export function applyGraphFocusAndEdgeUX(
       if (d.baseDimmed) {
         return {
           ...edge,
-          hidden: false,
+          hidden: true,
           animated: false,
           zIndex: 3,
-          interactionWidth: 0,
-          className: 'scg-edge-ghost',
           label: undefined,
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            color: '#94A3B8',
-            width: 13,
-            height: 13,
-          },
-          style: {
-            stroke: '#94A3B8',
-            strokeWidth: 1.1,
-            strokeDasharray: d.baseStrokeDasharray,
-            opacity: 0.06,
-          },
+          markerEnd: undefined,
+          className: 'scg-edge-ghost',
         };
       }
 
       if (isExpandedView) {
-        // When industries or companies are expanded: calm translucent threads strictly behind cards, NO noisy mid-line pills
+        // When industries/companies are expanded: calm translucent static threads behind cards, zero noisy arrows
         if (isAlertEdge) {
           return {
             ...edge,
             hidden: false,
-            animated: true,
+            animated: false,
             zIndex: 3,
             interactionWidth: 12,
             className: 'scg-edge-passive',
             label: d.labelText,
-            labelStyle: {
-              fill: '#B91C1C',
-              fontSize: 10,
-              fontWeight: 600,
-              fontFamily: EDGE_LABEL_FONT,
-            },
-            labelBgStyle: {
-              fill: '#FEF2F2',
-              fillOpacity: 0.9,
-              stroke: '#FCA5A5',
-              strokeWidth: 1,
-            },
-            labelBgPadding: [5, 2],
+            labelStyle: getLabelStyle('#B91C1C', 10),
+            labelBgStyle: getLabelBgStyle('#FEF2F2', '#FCA5A5', 0.9, 1),
+            labelBgPadding: LABEL_PADDING_COMPACT,
             labelBgBorderRadius: 4,
-            markerEnd: {
-              type: MarkerType.ArrowClosed,
-              color: '#DC2626',
-              width: 15,
-              height: 15,
-            },
+            markerEnd: getArrowMarker('#DC2626', 15),
             style: {
               stroke: '#DC2626',
               strokeWidth: 2.0,
@@ -1477,50 +1478,35 @@ export function applyGraphFocusAndEdgeUX(
           interactionWidth: 10,
           className: 'scg-edge-passive',
           label: undefined,
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            color: quietStroke,
-            width: 13,
-            height: 13,
-          },
+          markerEnd: undefined,
           style: {
             stroke: quietStroke,
             strokeWidth: d.soleCount > 0 ? 1.5 : 1.2,
             strokeDasharray: d.baseStrokeDasharray,
-            opacity: d.soleCount > 0 ? 0.3 : 0.22,
+            opacity: d.soleCount > 0 ? 0.28 : 0.2,
           },
         };
       }
 
-      // Collapsed 13-industry macro view: show crisp macro flows & compact summary pills behind cards
+      // Collapsed 13-industry macro view: crisp macro flows & compact summary pills behind cards
       return {
         ...edge,
         hidden: false,
-        animated: d.baseAnimated,
+        animated: false,
         zIndex: 3,
         interactionWidth: 12,
         className: 'scg-edge-passive',
         label: d.labelText,
-        labelStyle: {
-          fill: isAlertEdge ? '#B91C1C' : '#334155',
-          fontSize: 10,
-          fontWeight: 600,
-          fontFamily: EDGE_LABEL_FONT,
-        },
-        labelBgStyle: {
-          fill: isAlertEdge ? '#FEF2F2' : '#FFFFFF',
-          fillOpacity: 0.9,
-          stroke: isAlertEdge ? '#FCA5A5' : '#E2E8F0',
-          strokeWidth: 1,
-        },
-        labelBgPadding: [5, 2],
+        labelStyle: getLabelStyle(isAlertEdge ? '#B91C1C' : '#334155', 10),
+        labelBgStyle: getLabelBgStyle(
+          isAlertEdge ? '#FEF2F2' : '#FFFFFF',
+          isAlertEdge ? '#FCA5A5' : '#E2E8F0',
+          0.9,
+          1,
+        ),
+        labelBgPadding: LABEL_PADDING_COMPACT,
         labelBgBorderRadius: 4,
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color: d.baseStroke,
-          width: 15,
-          height: 15,
-        },
+        markerEnd: getArrowMarker(d.baseStroke, 15),
         style: {
           stroke: d.baseStroke,
           strokeWidth: d.baseStrokeWidth,
@@ -1530,35 +1516,30 @@ export function applyGraphFocusAndEdgeUX(
       };
     }
 
-    // 6. Normal browsing — "all" mode (show all edges & labels, still layered cleanly behind cards!)
+    // 6. Normal browsing — "all" mode (all edges & labels layered cleanly behind cards)
+    if (d.baseAnimated && !d.baseDimmed && isAlertEdge) {
+      enqueueFlow(edge, d.baseStroke, 0.42);
+    }
     return {
       ...edge,
       hidden: false,
-      animated: d.baseAnimated,
+      animated: false,
       zIndex: isAlertEdge ? 20 : 3,
       interactionWidth: 12,
       className: d.baseDimmed ? 'scg-edge-ghost' : 'scg-edge-passive',
       label: d.baseDimmed ? undefined : d.labelText,
-      labelStyle: {
-        fill: isAlertEdge ? '#B91C1C' : '#1E293B',
-        fontSize: 10,
-        fontWeight: 600,
-        fontFamily: EDGE_LABEL_FONT,
-      },
-      labelBgStyle: {
-        fill: isAlertEdge ? '#FEF2F2' : '#FFFFFF',
-        fillOpacity: 0.9,
-        stroke: isAlertEdge ? '#FCA5A5' : '#E2E8F0',
-        strokeWidth: 1,
-      },
-      labelBgPadding: [5, 2],
-      labelBgBorderRadius: 4,
-      markerEnd: {
-        type: MarkerType.ArrowClosed,
-        color: d.baseStroke,
-        width: 15,
-        height: 15,
-      },
+      labelStyle: d.baseDimmed ? undefined : getLabelStyle(isAlertEdge ? '#B91C1C' : '#1E293B', 10),
+      labelBgStyle: d.baseDimmed
+        ? undefined
+        : getLabelBgStyle(
+            isAlertEdge ? '#FEF2F2' : '#FFFFFF',
+            isAlertEdge ? '#FCA5A5' : '#E2E8F0',
+            0.9,
+            1,
+          ),
+      labelBgPadding: d.baseDimmed ? undefined : LABEL_PADDING_COMPACT,
+      labelBgBorderRadius: d.baseDimmed ? undefined : 4,
+      markerEnd: d.baseDimmed ? undefined : getArrowMarker(d.baseStroke, 15),
       style: {
         stroke: d.baseStroke,
         strokeWidth: d.baseStrokeWidth,
@@ -1571,6 +1552,7 @@ export function applyGraphFocusAndEdgeUX(
   return {
     nodes: styledNodes,
     edges: styledEdges,
+    flowEdges,
     selectedFocusSummary,
   };
 }

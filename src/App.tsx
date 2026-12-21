@@ -52,6 +52,7 @@ import type {
 } from '../shared/types';
 import { api } from './api/client';
 import { CsvSheetsModal } from './components/CsvSheetsModal';
+import { EdgeFlowCanvas } from './components/EdgeFlowCanvas';
 import { EditorModals, type EditorModalState } from './components/EditorModals';
 import { customNodeTypes } from './components/GraphNodes';
 import { InspectorPanel, type SelectionTarget } from './components/InspectorPanel';
@@ -84,6 +85,15 @@ const EMPTY_DATASET: FullGraphDataset = {
   product_generations: [],
   supply_edges: [],
 };
+
+function getMiniMapNodeColor(n: { type?: string; data?: unknown }): string {
+  if (n.type === 'industryNode') return '#CBD5E1';
+  if (n.type === 'companyNode') {
+    const market = (n.data as { company?: { market?: string } } | undefined)?.company?.market;
+    return market === 'US' ? '#DC2626' : '#475569';
+  }
+  return '#1D4ED8';
+}
 
 function selectionKey(target: SelectionTarget): string {
   if (!target) return 'root';
@@ -122,14 +132,11 @@ function SupplyChainWorkbench() {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const initializedRef = useRef(false);
 
-  // Filters & Edge UX
+  // Filters & Edge UX (click-to-focus eliminates mouseover re-render storms)
   const [searchQuery, setSearchQuery] = useState('');
   const [filterIndustryId, setFilterIndustryId] = useState('');
   const [showHistoricalEdges, setShowHistoricalEdges] = useState(false);
   const [edgeDisplayMode, setEdgeDisplayMode] = useState<EdgeDisplayMode>('smart');
-  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
-  const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
-  const hoverClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Selection, page-by-page history & Inspector (mobile defaults closed so the full canvas is visible immediately)
   const [selection, setSelection] = useState<SelectionTarget>(null);
@@ -627,15 +634,13 @@ function SupplyChainWorkbench() {
     ],
   );
 
-  const { nodes, edges, selectedFocusSummary } = useMemo(
+  const { nodes, edges, flowEdges, selectedFocusSummary } = useMemo(
     () =>
       applyGraphFocusAndEdgeUX(baseLayout, {
         expandedCount: expandedIds.size,
         edgeDisplayMode,
         selectedNodeId,
         selectedEdgeId,
-        hoveredNodeId,
-        hoveredEdgeId,
         hasTierMode: tierResult !== null,
         hasDisruptionMode: disruptionResult !== null,
       }),
@@ -645,34 +650,10 @@ function SupplyChainWorkbench() {
       edgeDisplayMode,
       selectedNodeId,
       selectedEdgeId,
-      hoveredNodeId,
-      hoveredEdgeId,
       tierResult,
       disruptionResult,
     ],
   );
-
-  const cancelPendingHoverClear = useCallback(() => {
-    if (hoverClearTimerRef.current) {
-      clearTimeout(hoverClearTimerRef.current);
-      hoverClearTimerRef.current = null;
-    }
-  }, []);
-
-  const scheduleHoverClear = useCallback(() => {
-    cancelPendingHoverClear();
-    hoverClearTimerRef.current = setTimeout(() => {
-      setHoveredNodeId(null);
-      setHoveredEdgeId(null);
-      hoverClearTimerRef.current = null;
-    }, 120);
-  }, [cancelPendingHoverClear]);
-
-  useEffect(() => {
-    return () => {
-      if (hoverClearTimerRef.current) clearTimeout(hoverClearTimerRef.current);
-    };
-  }, []);
 
   const navigateToSelection = useCallback(
     (next: SelectionTarget, opts?: { resetHistory?: boolean }) => {
@@ -772,45 +753,11 @@ function SupplyChainWorkbench() {
       }
       if (!editorModal && !csvModalState.open && !schemaModalOpen) {
         navigateToSelection(null);
-        setHoveredNodeId(null);
-        setHoveredEdgeId(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [toolsMenuOpen, editorModal, csvModalState.open, schemaModalOpen, navigateToSelection]);
-
-  const handleNodeMouseEnter: NodeMouseHandler<AppGraphNode> = useCallback(
-    (_e, node) => {
-      // Avoid flashing all cross-industry edges while sweeping mouse across expanded industry container gaps
-      if (node.data.kind === 'industry' && node.data.isExpanded) return;
-      cancelPendingHoverClear();
-      setHoveredEdgeId(null);
-      setHoveredNodeId(node.id);
-    },
-    [cancelPendingHoverClear],
-  );
-
-  const handleNodeMouseLeave: NodeMouseHandler<AppGraphNode> = useCallback(
-    (_e, node) => {
-      if (node.data.kind === 'industry' && node.data.isExpanded) return;
-      scheduleHoverClear();
-    },
-    [scheduleHoverClear],
-  );
-
-  const handleEdgeMouseEnter: EdgeMouseHandler<AppGraphEdge> = useCallback(
-    (_e, edge) => {
-      cancelPendingHoverClear();
-      setHoveredNodeId(null);
-      setHoveredEdgeId(edge.id);
-    },
-    [cancelPendingHoverClear],
-  );
-
-  const handleEdgeMouseLeave: EdgeMouseHandler<AppGraphEdge> = useCallback(() => {
-    scheduleHoverClear();
-  }, [scheduleHoverClear]);
 
   const handleNodeClick: NodeMouseHandler<AppGraphNode> = useCallback(
     (_e, node) => {
@@ -1450,8 +1397,6 @@ function SupplyChainWorkbench() {
                 title="取消聚焦 (Esc)"
                 onClick={() => {
                   navigateToSelection(null);
-                  setHoveredNodeId(null);
-                  setHoveredEdgeId(null);
                 }}
               >
                 <X size={12} />
@@ -1464,15 +1409,13 @@ function SupplyChainWorkbench() {
           {!tierResult &&
             !disruptionResult &&
             !selectedFocusSummary &&
-            !hoveredNodeId &&
-            !hoveredEdgeId &&
             (edgeDisplayMode === 'focus' || (edgeDisplayMode === 'smart' && expandedIds.size > 0)) && (
               <div className="scg-focus-hint">
                 <Sparkles size={12} />
                 <span>
                   {edgeDisplayMode === 'focus'
-                    ? '僅看聚焦模式：滑過或點擊任一節點，即刻顯現上下游關聯線'
-                    : '已淡化背景線並收起標籤：滑過或點擊任一公司即可聚焦上下游'}
+                    ? '僅看聚焦模式：點選任一節點，即刻顯現上下游關聯線與流向動畫'
+                    : '點選任一公司或產業即可聚焦上下游並自動隱藏無關背景線'}
                 </span>
               </div>
             )}
@@ -1485,7 +1428,7 @@ function SupplyChainWorkbench() {
                 id="btn-edge-smart"
                 className={`scg-edge-mode-btn ${edgeDisplayMode === 'smart' ? 'is-active' : ''}`}
                 onClick={() => setEdgeDisplayMode('smart')}
-                title="展開後自動淡化背景連線並隱藏雜亂標籤，滑過或點選任一節點即刻高亮上下游"
+                title="展開後自動淡化背景連線，點選任一節點時隱藏無關連線並啟動 60fps 流向光點動畫"
               >
                 <Sparkles size={12} />
                 智慧聚焦
@@ -1495,7 +1438,7 @@ function SupplyChainWorkbench() {
                 id="btn-edge-focus"
                 className={`scg-edge-mode-btn ${edgeDisplayMode === 'focus' ? 'is-active' : ''}`}
                 onClick={() => setEdgeDisplayMode('focus')}
-                title="平時隱藏背景連線，僅在滑過或點選節點時顯示該節點上下游（最清爽）"
+                title="平時隱藏背景連線，僅在點選節點時顯示該節點上下游（最清爽）"
               >
                 <EyeOff size={12} />
                 僅看聚焦
@@ -1559,15 +1502,9 @@ function SupplyChainWorkbench() {
               paneDragThreshold={5}
               onNodeClick={handleNodeClick}
               onEdgeClick={handleEdgeClick}
-              onNodeMouseEnter={handleNodeMouseEnter}
-              onNodeMouseLeave={handleNodeMouseLeave}
-              onEdgeMouseEnter={handleEdgeMouseEnter}
-              onEdgeMouseLeave={handleEdgeMouseLeave}
               onConnect={handleConnect}
               onPaneClick={() => {
                 navigateToSelection(null);
-                setHoveredNodeId(null);
-                setHoveredEdgeId(null);
               }}
               minZoom={0.1}
               maxZoom={2.5}
@@ -1575,20 +1512,14 @@ function SupplyChainWorkbench() {
               fitViewOptions={{ padding: 0.12 }}
               proOptions={{ hideAttribution: true }}
             >
+              <EdgeFlowCanvas flowEdges={flowEdges} />
               <Controls position="bottom-left" showInteractive={false} />
               {!isCompact && (
                 <MiniMap
                   position="bottom-right"
                   pannable
                   zoomable
-                  nodeColor={(n) => {
-                    if (n.type === 'industryNode') return '#CBD5E1';
-                    if (n.type === 'companyNode') {
-                      const market = (n.data as { company?: { market?: string } })?.company?.market;
-                      return market === 'US' ? '#DC2626' : '#475569';
-                    }
-                    return '#1D4ED8';
-                  }}
+                  nodeColor={getMiniMapNodeColor}
                   maskColor="rgba(241, 245, 249, 0.72)"
                 />
               )}
@@ -1597,7 +1528,7 @@ function SupplyChainWorkbench() {
 
           {/* Compact Bottom Legend */}
           <div className="scg-legend-bar" aria-label="圖例說明">
-            {selectedFocusSummary || hoveredNodeId ? (
+            {selectedFocusSummary ? (
               <>
                 <span className="scg-legend-item">
                   <i className="scg-line-sample line-focus-up" /> 上游供應商（輸入）
