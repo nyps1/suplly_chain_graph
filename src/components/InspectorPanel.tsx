@@ -1263,11 +1263,11 @@ export function InspectorPanel(props: InspectorPanelProps) {
           <button
             type="button"
             className="scg-btn-icon scg-inspector-close"
-            title="收合側邊欄／返回畫布"
+            title="收起詳情面板"
             onClick={props.onClosePanel}
           >
             <X size={15} />
-            <span className="scg-mobile-only-label">畫布</span>
+            <span className="scg-mobile-only-label">收起</span>
           </button>
         )}
       </div>

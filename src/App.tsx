@@ -17,8 +17,6 @@ import {
   Database,
   Download,
   ExternalLink,
-  Eye,
-  EyeOff,
   FileSpreadsheet,
   Flame,
   FolderTree,
@@ -74,7 +72,6 @@ import {
   type AggregatedEdgeData,
   type AppGraphEdge,
   type AppGraphNode,
-  type EdgeDisplayMode,
 } from './utils/layoutEngine';
 
 const EMPTY_DATASET: FullGraphDataset = {
@@ -132,11 +129,10 @@ function SupplyChainWorkbench() {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const initializedRef = useRef(false);
 
-  // Filters & Edge UX (click-to-focus eliminates mouseover re-render storms)
+  // Filters & Edge UX (click-to-focus on Company, Product Generation, or Supply Edge)
   const [searchQuery, setSearchQuery] = useState('');
   const [filterIndustryId, setFilterIndustryId] = useState('');
   const [showHistoricalEdges, setShowHistoricalEdges] = useState(false);
-  const [edgeDisplayMode, setEdgeDisplayMode] = useState<EdgeDisplayMode>('smart');
 
   // Selection, page-by-page history & Inspector (mobile defaults closed so the full canvas is visible immediately)
   const [selection, setSelection] = useState<SelectionTarget>(null);
@@ -634,11 +630,10 @@ function SupplyChainWorkbench() {
     ],
   );
 
-  const { nodes, edges, flowEdges, selectedFocusSummary } = useMemo(
+  const { nodes, edges, flowEdges, hasCanvasFocus } = useMemo(
     () =>
       applyGraphFocusAndEdgeUX(baseLayout, {
         expandedCount: expandedIds.size,
-        edgeDisplayMode,
         selectedNodeId,
         selectedEdgeId,
         hasTierMode: tierResult !== null,
@@ -647,7 +642,6 @@ function SupplyChainWorkbench() {
     [
       baseLayout,
       expandedIds.size,
-      edgeDisplayMode,
       selectedNodeId,
       selectedEdgeId,
       tierResult,
@@ -753,34 +747,50 @@ function SupplyChainWorkbench() {
       }
       if (!editorModal && !csvModalState.open && !schemaModalOpen) {
         navigateToSelection(null);
+        if (isCompact) setInspectorOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [toolsMenuOpen, editorModal, csvModalState.open, schemaModalOpen, navigateToSelection]);
+  }, [toolsMenuOpen, editorModal, csvModalState.open, schemaModalOpen, navigateToSelection, isCompact]);
 
   const handleNodeClick: NodeMouseHandler<AppGraphNode> = useCallback(
     (_e, node) => {
-      const alreadySelected = selectedNodeId === node.id;
-      setInspectorTab('detail');
+      // Industry / Sub-industry card click: cancel any active canvas focus and display Industry info in Inspector
       if (node.id.startsWith('ind:')) {
+        setInspectorTab('detail');
         navigateToSelection({ type: 'industry', id: node.id.slice(4) });
-      } else if (node.id.startsWith('co:')) {
+        setInspectorOpen(true);
+        return;
+      }
+
+      // Company or Product Generation card click: 2nd click on the already-focused card cancels focus completely
+      if (selectedNodeId === node.id) {
+        navigateToSelection(null);
+        if (isCompact) setInspectorOpen(false);
+        return;
+      }
+
+      setInspectorTab('detail');
+      if (node.id.startsWith('co:')) {
         navigateToSelection({ type: 'company', id: node.id.slice(3) });
       } else if (node.id.startsWith('gen:')) {
         navigateToSelection({ type: 'generation', id: node.id.slice(4) });
       }
-      // On desktop, open side inspector immediately; on mobile, 1st tap traces connections cleanly & 2nd tap opens drawer
-      if (!isCompact || alreadySelected) {
-        setInspectorOpen(true);
-      }
+      setInspectorOpen(true);
     },
     [isCompact, selectedNodeId, navigateToSelection],
   );
 
   const handleEdgeClick: EdgeMouseHandler<AppGraphEdge> = useCallback(
     (_e, edge) => {
-      const alreadySelected = selectedEdgeId === edge.id;
+      // 2nd click on an already-isolated Supply Edge cancels edge focus completely
+      if (selectedEdgeId === edge.id) {
+        navigateToSelection(null);
+        if (isCompact) setInspectorOpen(false);
+        return;
+      }
+
       const d = edge.data as AggregatedEdgeData | undefined;
       setInspectorTab('detail');
       navigateToSelection({
@@ -788,9 +798,7 @@ function SupplyChainWorkbench() {
         edgeId: edge.id,
         underlyingEdgeIds: d?.underlyingEdgeIds ?? [edge.id],
       });
-      if (!isCompact || alreadySelected) {
-        setInspectorOpen(true);
-      }
+      setInspectorOpen(true);
     },
     [isCompact, selectedEdgeId, navigateToSelection],
   );
@@ -1369,92 +1377,8 @@ function SupplyChainWorkbench() {
             </div>
           )}
 
-          {/* Active Node/Edge Focus Banner (when neither Tier nor Disruption banner is shown) */}
-          {!tierResult && !disruptionResult && selectedFocusSummary && (
-            <div className="scg-focus-banner">
-              <span className="scg-focus-dot" />
-              <span className="scg-focus-text">
-                <strong>已聚焦：{selectedFocusSummary.label}</strong>
-                {!selectedFocusSummary.isEdge && (
-                  <span className="scg-focus-counts">
-                    <span className="scg-focus-up">上游 {selectedFocusSummary.upstreamCount}</span>
-                    <span className="scg-focus-down">下游 {selectedFocusSummary.downstreamCount}</span>
-                  </span>
-                )}
-              </span>
-              {!inspectorOpen && (
-                <button
-                  type="button"
-                  className="scg-focus-action"
-                  onClick={() => setInspectorOpen(true)}
-                >
-                  查看詳情
-                </button>
-              )}
-              <button
-                type="button"
-                className="scg-banner-clear"
-                title="取消聚焦 (Esc)"
-                onClick={() => {
-                  navigateToSelection(null);
-                }}
-              >
-                <X size={12} />
-                取消
-              </button>
-            </div>
-          )}
-
-          {/* Subtle Unobtrusive Hint when expanded or in Focus-Only mode */}
-          {!tierResult &&
-            !disruptionResult &&
-            !selectedFocusSummary &&
-            (edgeDisplayMode === 'focus' || (edgeDisplayMode === 'smart' && expandedIds.size > 0)) && (
-              <div className="scg-focus-hint">
-                <Sparkles size={12} />
-                <span>
-                  {edgeDisplayMode === 'focus'
-                    ? '僅看聚焦模式：點選任一節點，即刻顯現上下游關聯線與流向動畫'
-                    : '點選任一公司或產業即可聚焦上下游並自動隱藏無關背景線'}
-                </span>
-              </div>
-            )}
-
           {/* Top-right subtle Canvas Utilities */}
           <div className="scg-canvas-tools">
-            <div className="scg-edge-mode-group" role="group" aria-label="關聯線顯示模式">
-              <button
-                type="button"
-                id="btn-edge-smart"
-                className={`scg-edge-mode-btn ${edgeDisplayMode === 'smart' ? 'is-active' : ''}`}
-                onClick={() => setEdgeDisplayMode('smart')}
-                title="展開後自動淡化背景連線，點選任一節點時隱藏無關連線並啟動 60fps 流向光點動畫"
-              >
-                <Sparkles size={12} />
-                智慧聚焦
-              </button>
-              <button
-                type="button"
-                id="btn-edge-focus"
-                className={`scg-edge-mode-btn ${edgeDisplayMode === 'focus' ? 'is-active' : ''}`}
-                onClick={() => setEdgeDisplayMode('focus')}
-                title="平時隱藏背景連線，僅在點選節點時顯示該節點上下游（最清爽）"
-              >
-                <EyeOff size={12} />
-                僅看聚焦
-              </button>
-              <button
-                type="button"
-                id="btn-edge-all"
-                className={`scg-edge-mode-btn ${edgeDisplayMode === 'all' ? 'is-active' : ''}`}
-                onClick={() => setEdgeDisplayMode('all')}
-                title="顯示所有連線與標籤（連線維持於卡片後方，不遮擋文字）"
-              >
-                <Eye size={12} />
-                全部連線
-              </button>
-            </div>
-
             <label className="scg-toggle-pill scg-hide-sm" title="顯示已遭取代或自然結束的歷史供給線">
               <input
                 type="checkbox"
@@ -1505,6 +1429,7 @@ function SupplyChainWorkbench() {
               onConnect={handleConnect}
               onPaneClick={() => {
                 navigateToSelection(null);
+                if (isCompact) setInspectorOpen(false);
               }}
               minZoom={0.1}
               maxZoom={2.5}
@@ -1528,7 +1453,7 @@ function SupplyChainWorkbench() {
 
           {/* Compact Bottom Legend */}
           <div className="scg-legend-bar" aria-label="圖例說明">
-            {selectedFocusSummary ? (
+            {hasCanvasFocus ? (
               <>
                 <span className="scg-legend-item">
                   <i className="scg-line-sample line-focus-up" /> 上游供應商（輸入）
@@ -1568,16 +1493,7 @@ function SupplyChainWorkbench() {
           </div>
         </div>
 
-        {/* Mobile/Tablet Backdrop Scrim behind slide-over Inspector */}
-        {inspectorOpen && isCompact && (
-          <div
-            className="scg-drawer-scrim"
-            aria-hidden="true"
-            onClick={() => setInspectorOpen(false)}
-          />
-        )}
-
-        {/* Right Inspector & Disruption Simulator */}
+        {/* Right / Bottom-Split Inspector & Disruption Simulator */}
         {inspectorOpen && (
           <InspectorPanel
             dataset={dataset}
