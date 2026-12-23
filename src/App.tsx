@@ -973,7 +973,7 @@ function SupplyChainWorkbench() {
   };
 
   const handleResetSeed = async () => {
-    if (!window.confirm('將您的工作區重設回預設的 13 大產業完整範例資料（含台美股供應鏈）嗎？')) {
+    if (!window.confirm('將您的工作區重設回預設的 14 大產業完整範例資料（含台美股與 PQC 資安網通供應鏈）嗎？')) {
       return;
     }
     const user = await ensureSignedIn();
@@ -985,7 +985,7 @@ function SupplyChainWorkbench() {
     navigateToSelection(null);
     setFilterIndustryId('');
     setExpandedIds(new Set());
-    showToast('已重設為預設 13 大產業圖譜');
+    showToast('已重設為預設 14 大產業圖譜');
     setTimeout(() => fitView({ padding: 0.12, duration: 350 }), 100);
   };
 

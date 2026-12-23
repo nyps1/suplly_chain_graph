@@ -1329,7 +1329,18 @@ export function InspectorPanel(props: InspectorPanelProps) {
               <li><strong>多裝置即時同步</strong>：使用 Google 帳號登入後，你新增修改的供應鏈與分析書籤將在手機、平板與電腦同步。</li>
             </ul>
             <div className="scg-quick-start-box">
-              <span className="scg-meta-label">快速導覽範例（13 大產業全收錄）：</span>
+              <span className="scg-meta-label">快速導覽範例（14 大產業全收錄）：</span>
+              <button
+                type="button"
+                className="scg-btn scg-btn-secondary scg-btn-sm"
+                onClick={() => {
+                  onSelect({ type: 'generation', id: 'pg_lanner_fw_pqc' });
+                  onRunTier('generation', 'pg_lanner_fw_pqc');
+                }}
+              >
+                <Crosshair size={13} />
+                檢視「立端 PQC 防火牆」上下游動態 Tier
+              </button>
               <button
                 type="button"
                 className="scg-btn scg-btn-secondary scg-btn-sm"

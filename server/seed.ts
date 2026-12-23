@@ -10,18 +10,20 @@ import type {
 import { part1TechMaterials } from './seed/part1_tech.ts';
 import { part2Systems } from './seed/part2_systems.ts';
 import { part3PowerTradFin } from './seed/part3_power_trad_fin.ts';
+import { part4PqcCyber } from './seed/part4_pqc_cyber.ts';
 import type { SeedBundle } from './seed/types.ts';
 
-export const SEED_VERSION = '2026-12-21-v4-realtek-us';
+export const SEED_VERSION = '2026-12-23-v5-pqc-cyber-us';
 
 const SEED_BUNDLES: SeedBundle[] = [
   part1TechMaterials,
   part2Systems,
   part3PowerTradFin,
+  part4PqcCyber,
 ];
 
 /**
- * Builds the validated 13-industry baseline supply chain dataset (TW + US stocks)
+ * Builds the validated 14-industry baseline supply chain dataset (TW + US stocks)
  * to seed into Firestore (`catalog_datasets` and new user `workspaces`).
  */
 export function buildSeedDataset(): FullGraphDataset {

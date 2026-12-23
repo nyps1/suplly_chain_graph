@@ -9,26 +9,26 @@ import type { SeedBundle } from './types.ts';
  */
 export const part3PowerTradFin: SeedBundle = {
   industries: [
-    // 9. Power Grid, Cables & Renewables
-    { id: 'ind_power_grid', name: '重電、綠能與電線電纜', parent: null, color: '#8A6D2F', desc: '台電強韌電網、北美 AI 資料中心高壓變壓器、GIS 氣體絕緣開關、電纜與風電太陽能', order: 9 },
+    // 10. Power Grid, Cables & Renewables
+    { id: 'ind_power_grid', name: '重電、綠能與電線電纜', parent: null, color: '#8A6D2F', desc: '台電強韌電網、北美 AI 資料中心高壓變壓器、GIS 氣體絕緣開關、電纜與風電太陽能', order: 10 },
     { id: 'ind_heavy_elec', name: '重電變壓器與配電系統', parent: 'ind_power_grid', color: '#8A6D2F', desc: '特高壓電力變壓器、GIS 開關設備與大型馬達動力系統', order: 1 },
     { id: 'ind_cable_green', name: '電線電纜、離岸風電與太陽能', parent: 'ind_power_grid', color: '#A3833D', desc: '高壓電纜、離岸風電水下基礎鋼構與太陽能模組', order: 2 },
 
-    // 10. Automotive Electronics & Components (Single-level)
-    { id: 'ind_auto', name: '車用電子與零組件', parent: null, color: '#7D4E45', desc: '電動車／油車整車平台、車用連接器線束、減速齒輪、AM 碰撞鈑金件與輪胎', order: 10 },
+    // 11. Automotive Electronics & Components (Single-level)
+    { id: 'ind_auto', name: '車用電子與零組件', parent: null, color: '#7D4E45', desc: '電動車／油車整車平台、車用連接器線束、減速齒輪、AM 碰撞鈑金件與輪胎', order: 11 },
 
-    // 11. Shipping, Aviation & Aerospace Defense
-    { id: 'ind_transport', name: '航運、航空與航太國防', parent: null, color: '#2F5C6E', desc: '全球遠洋貨櫃三雄、散裝航運、國際航空客貨運與航太軍工機體製造', order: 11 },
+    // 12. Shipping, Aviation & Aerospace Defense
+    { id: 'ind_transport', name: '航運、航空與航太國防', parent: null, color: '#2F5C6E', desc: '全球遠洋貨櫃三雄、散裝航運、國際航空客貨運與航太軍工機體製造', order: 12 },
     { id: 'ind_shipping', name: '貨櫃與散裝海運', parent: 'ind_transport', color: '#2F5C6E', desc: '歐美遠洋貨櫃航線、亞洲近洋航線與原物料散裝船隊', order: 1 },
     { id: 'ind_aviation', name: '航空貨運與航太國防', parent: 'ind_transport', color: '#407387', desc: '跨太平洋 AI 伺服器航空貨運、客運航網與國防航太結構件', order: 2 },
 
-    // 12. Biotech & Pharma (Single-level)
-    { id: 'ind_biotech', name: '生技醫療與製藥', parent: null, color: '#3E7358', desc: '國際 CDMO 委託製藥、特殊學名藥、新藥開發、保健生醫與醫材檢測', order: 12 },
+    // 13. Biotech & Pharma (Single-level)
+    { id: 'ind_biotech', name: '生技醫療與製藥', parent: null, color: '#3E7358', desc: '國際 CDMO 委託製藥、特殊學名藥、新藥開發、保健生醫與醫材檢測', order: 13 },
 
-    // 13. Financials, Telecom, Consumer & Construction
-    { id: 'ind_fin_consumer', name: '金融租賃、電信與內需消費', parent: null, color: '#5D536B', desc: '11 大金控與設備租賃（資金聯貸樞紐）、電信 AI 機房、食品零售、機能成衣、遊戲與營建', order: 13 },
-    { id: 'ind_finance', name: '金控與企業租賃', parent: 'ind_fin_consumer', color: '#5D536B', desc: '壽險銀行證券金控、綠色能源與科技擴廠聯貸、中小企業設備租賃', order: 1 },
-    { id: 'ind_telecom_consumer', name: '電信、內需消費與營建', parent: 'ind_fin_consumer', color: '#756985', desc: '電信 AI 算力資料中心、民生食品通路、機能成衣代工、數位遊戲與住宅商辦營建', order: 2 },
+    // 14. Financials, Telecom, Consumer & Construction
+    { id: 'ind_fin_consumer', name: '金融租賃、電信與內需消費', parent: null, color: '#5D536B', desc: '11 大金控與設備租賃（資金聯貸樞紐與 PQC 金融稽核端）、電信寬頻與 AI 機房、食品零售、機能成衣、遊戲與營建', order: 14 },
+    { id: 'ind_finance', name: '金控與企業租賃', parent: 'ind_fin_consumer', color: '#5D536B', desc: '壽險銀行證券金控、金融資安合規／PQC 升級終端、綠色能源與科技擴廠聯貸、中小企業設備租賃', order: 1 },
+    { id: 'ind_telecom_consumer', name: '電信、內需消費與營建', parent: 'ind_fin_consumer', color: '#756985', desc: '台美電信商（寬頻 PON／5G FWA CPE 採購與 AI 機房）、民生食品通路、機能成衣代工、數位遊戲與住宅商辦營建', order: 2 },
   ],
 
   categories: [
@@ -72,9 +72,9 @@ export const part3PowerTradFin: SeedBundle = {
     { id: 'co_hota', name: '和大', ticker: '1536.TW', primary: 'ind_auto', secondary: ['ind_auto', 'ind_robotics'], fin: '電動車減速齒輪箱龍頭，並跨足機器人齒輪與半導體封測設備', notes: '美系電動車減速齒輪主力，利用精密齒輪加工技術延伸至機器人領域。' },
     { id: 'co_cst', name: '正新', ticker: '2105.TW', primary: 'ind_auto', secondary: ['ind_auto'], fin: '全球前十大輪胎廠 (瑪吉斯 MAXXIS)，切入電動車低滾阻專用胎', notes: '供應海內外整車廠 OE 原廠配胎與售後市場。' },
     { id: 'co_yulon', name: '裕隆', ticker: '2201.TW', primary: 'ind_auto', secondary: ['ind_auto', 'ind_fin_consumer'], fin: '台灣最大整車製造與移動服務集團，與鴻海合資鴻華先進打造 n7 電動車平台', notes: '匯聚敬鵬車用 PCB、國巨車規 MLCC、強茂 SiC、友達智慧座艙、亞光鏡頭與貿聯線束。' },
-    // US Stock EV / SDV Automakers (Automotive Ethernet & Robotics TSN)
-    { id: 'co_tsla', name: '特斯拉 (Tesla)', ticker: 'TSLA', market: 'US', primary: 'ind_auto', secondary: ['ind_robotics', 'ind_ai_server'], fin: '美股全球電動車、軟體定義汽車 (SDV) 與 Optimus 人形機器人領導廠', notes: '車用區域乙太網架構與機器人即時通訊生態推進車規乙太網 PHY／交換器需求，並串接台廠和大、貿聯-KY、亞光、胡連與強茂。' },
-    { id: 'co_ford', name: '福特 (Ford)', ticker: 'F', market: 'US', primary: 'ind_auto', secondary: ['ind_auto'], fin: '美股北美傳統與電動車大廠，加速導入 SDV 車用乙太網區域控制架構', notes: '次世代 ADAS 與智慧座艙導入 1G/2.5GBASE-T1 車用乙太網與 ASIL-D 交換晶片方案，並採購台廠車用端子與精密零組件。' },
+    // US Stock EV / SDV Automakers (Pure English names)
+    { id: 'co_tsla', name: 'Tesla', ticker: 'TSLA', market: 'US', primary: 'ind_auto', secondary: ['ind_robotics', 'ind_ai_server'], fin: '美股全球電動車、軟體定義汽車 (SDV) 與 Optimus 人形機器人領導廠', notes: '車用區域乙太網架構與機器人即時通訊生態推進車規乙太網 PHY／交換器需求，並串接台廠和大、貿聯-KY、亞光、胡連與強茂。' },
+    { id: 'co_ford', name: 'Ford', ticker: 'F', market: 'US', primary: 'ind_auto', secondary: ['ind_auto'], fin: '美股北美傳統與電動車大廠，加速導入 SDV 車用乙太網區域控制架構', notes: '次世代 ADAS 與智慧座艙導入 1G/2.5GBASE-T1 車用乙太網與 ASIL-D 交換晶片方案，並採購台廠車用端子與精密零組件。' },
 
     // --- Shipping, Aviation & Aerospace Defense ---
     { id: 'co_evergreen', name: '長榮', ticker: '2603.TW', primary: 'ind_shipping', secondary: ['ind_transport'], fin: '全球前七大貨櫃航商，新世代甲醇雙燃料大船成本優勢居冠，高殖利率指標', notes: '承運亞洲至歐美電子科技與製造業出口貨櫃，具顯著運價彈性。' },
@@ -116,9 +116,9 @@ export const part3PowerTradFin: SeedBundle = {
     { id: 'co_igs', name: '鈊象', ticker: '3293.TW', primary: 'ind_telecom_consumer', secondary: ['ind_fin_consumer'], fin: '台灣線上遊戲授權股王，毛利率逾 95%，東南亞與歐美博弈授權高成長（精選標的）', notes: '高獲利輕資產數位內容龍頭，仰賴雲端資料中心與電信網路提供全球即時連線。' },
     { id: 'co_highwealth', name: '興富發', ticker: '2542.TW', primary: 'ind_telecom_consumer', secondary: ['ind_materials', 'ind_fin_consumer'], fin: '台灣推案規模最大建商，佈局全台科技園區周邊住宅與頂級商辦', notes: '上游採購台泥水泥與鋼材，並串接公股與民營金控土地建築融資。' },
     { id: 'co_huaku', name: '華固', ticker: '2548.TW', primary: 'ind_telecom_consumer', secondary: ['ind_materials', 'ind_fin_consumer'], fin: '北台灣高毛利指標商辦與精品住宅建商，深受科技業總部青睞', notes: '與興富發並列營建雙指標，承接 AI 科技大廠廠辦與商辦開發需求。' },
-    // US Stock Cloud / Smart Home / Streaming Ecosystems (supplied by Realtek & Taiwan AI/Networking)
-    { id: 'co_amzn', name: '亞馬遜 (Amazon)', ticker: 'AMZN', market: 'US', primary: 'ind_telecom_consumer', secondary: ['ind_ai_server', 'ind_networking'], fin: '美股 AWS 雲端算力、Fire TV 串流與 Echo／Ring／eero 智慧家庭巨頭', notes: '智慧家庭終端（Matter／BLE／Wi-Fi IoT）與 Fire TV 影音生態採用瑞昱 Ameba IoT 與多媒體／Wi-Fi 晶片；AWS 雲端 AI 伺服器與交換器由緯穎、世芯-KY、智邦供應。' },
-    { id: 'co_googl', name: 'Google (Alphabet)', ticker: 'GOOGL', market: 'US', primary: 'ind_telecom_consumer', secondary: ['ind_ai_server', 'ind_networking'], fin: '美股 Google TV 影音平台、Nest 智慧家庭與雲端 AI 基礎設施巨頭', notes: '瑞昱 RTD 系列邊緣 AI 機上盒與智慧電視 SoC 官方完整支援 Google TV／Android TV 認證生態，並以 Ameba Matter 晶片切入 Nest 智慧家庭；資料中心串接廣達／智邦。' },
+    // US Stock Cloud / Smart Home / Streaming Ecosystems (Pure English names)
+    { id: 'co_amzn', name: 'Amazon', ticker: 'AMZN', market: 'US', primary: 'ind_telecom_consumer', secondary: ['ind_ai_server', 'ind_networking'], fin: '美股 AWS 雲端算力、Fire TV 串流與 Echo／Ring／eero 智慧家庭巨頭', notes: '智慧家庭終端（Matter／BLE／Wi-Fi IoT）與 Fire TV 影音生態採用瑞昱 Ameba IoT 與多媒體／Wi-Fi 晶片；AWS 雲端 AI 伺服器與交換器由緯穎、世芯-KY、智邦供應。' },
+    { id: 'co_googl', name: 'Google', ticker: 'GOOGL', market: 'US', primary: 'ind_telecom_consumer', secondary: ['ind_ai_server', 'ind_networking'], fin: '美股 Alphabet 旗下 Google TV 影音平台、Nest 智慧家庭與雲端 AI 基礎設施巨頭', notes: '瑞昱 RTD 系列邊緣 AI 機上盒與智慧電視 SoC 官方完整支援 Google TV／Android TV 認證生態，並以 Ameba Matter 晶片切入 Nest 智慧家庭；資料中心串接廣達／智邦。' },
   ],
 
   lines: [

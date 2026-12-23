@@ -18,11 +18,13 @@ export const part2Systems: SeedBundle = {
     { id: 'ind_thermal_power', name: '液冷散熱、電源 BBU 與連接機構', parent: 'ind_ai_server', color: '#8B5A2B', desc: '水冷板、均熱片、Power Shelf、BBU 備援電池、伺服器滑軌與高速線束連接器', order: 1 },
     { id: 'ind_odm', name: 'OEM / ODM 系統組裝與品牌', parent: 'ind_ai_server', color: '#A16B38', desc: 'L6 GPU 基板、L10/L11 液冷整機櫃組裝、AI PC 品牌與人形機器人代工', order: 2 },
 
-    // 7. Networking & Optical Communications (Single-level)
-    { id: 'ind_networking', name: '網通與光通訊', parent: null, color: '#4C5B7A', desc: '800G/1.6T 資料中心高速交換器、矽光子／光收發模組、低軌衛星與 Wi-Fi 7 網通設備', order: 7 },
+    // 7. Networking & Optical Communications (Split to separate AI DC Switches from Enterprise AP / Telecom CPE)
+    { id: 'ind_networking', name: '網通與光通訊', parent: null, color: '#4C5B7A', desc: '資料中心 800G/1.6T 高速交換器與光通訊（與 CPE 區隔），以及 PQC 第二／三道門企業 Wi-Fi 7/8 AP、交換器與電信寬頻 CPE', order: 7 },
+    { id: 'ind_dc_optical', name: '資料中心交換器與光通訊', parent: 'ind_networking', color: '#3B4A6B', desc: 'AI 資料中心 800G/1.6T 白牌交換器（非傳統 CPE）、矽光 CW 雷射磊晶、PON 光收發次模組 (BOSA) 與光被動元件', order: 1 },
+    { id: 'ind_cpe_wifi', name: '企業 Wi-Fi AP、交換器與電信 CPE', parent: 'ind_networking', color: '#5B6E94', desc: 'PQC 第二道門（企業 Wi-Fi 7/8 AP、2.5G/10G MACsec 交換器）與第三道門（電信 10G/50G-PON、5G FWA、Cable Modem 小烏龜）', order: 2 },
 
-    // 8. Optoelectronics, Lenses & Display Panels
-    { id: 'ind_opto', name: '光電、面板與光學鏡頭', parent: null, color: '#3B6E8C', desc: '高階手機／車載光學鏡頭、LCD/OLED 車用與筆電面板、電子紙、背光模組與 LED', order: 8 },
+    // 9. Optoelectronics, Lenses & Display Panels (Order 8 reserved for Cybersecurity, Software & SI)
+    { id: 'ind_opto', name: '光電、面板與光學鏡頭', parent: null, color: '#3B6E8C', desc: '高階手機／車載光學鏡頭、LCD/OLED 車用與筆電面板、電子紙、背光模組與 LED', order: 9 },
     { id: 'ind_lens', name: '光學鏡頭與影像模組', parent: 'ind_opto', color: '#33607A', desc: '高階手機潛望式鏡頭、車載 ADAS 鏡頭與機器人視覺光學鏡片', order: 1 },
     { id: 'ind_panel', name: '顯示面板、電子紙與光電元件', parent: 'ind_opto', color: '#487E9E', desc: 'TFT-LCD / MicroLED 車用智慧座艙面板、電子紙顯示器、背光模組與 MiniLED', order: 2 },
   ],
@@ -86,24 +88,26 @@ export const part2Systems: SeedBundle = {
     { id: 'co_asus', name: '華碩', ticker: '2357.TW', primary: 'ind_odm', secondary: ['ind_ai_server', 'ind_opto'], fin: '全球主機板／電競筆電龍頭，積極切入 AI 伺服器整機櫃與 AI PC（精選標的）', notes: 'AI 伺服器業務翻倍成長，並整合面板與高速板卡打造企業與消費雙線 AI 產品。' },
     { id: 'co_pegatron', name: '和碩', ticker: '4938.TW', primary: 'ind_odm', secondary: ['ind_ai_server', 'ind_auto'], fin: '消費性電子組裝大廠積極轉型 GB200/GB300 液冷 AI 伺服器與車用運算', notes: '切入北美企業與 CSP AI 液冷機櫃認證出貨。' },
     { id: 'co_compal', name: '仁寶', ticker: '2324.TW', primary: 'ind_odm', secondary: ['ind_ai_server', 'ind_auto'], fin: '全球前二筆電代工廠，拓展 AI PC、車用電子與企業級 AI 伺服器', notes: '與和碩、英業達並列台廠系統組裝轉型 AI 伺服器重要二線彈性產能。' },
-    // US Stock PC / Device / Peripheral Brands (supplied by Realtek & Taiwan ODMs)
-    { id: 'co_dell', name: '戴爾 (Dell)', ticker: 'DELL', market: 'US', primary: 'ind_odm', secondary: ['ind_ai_server'], fin: '美股全球商用 PC、UltraSharp 顯示器與企業 AI 伺服器龍頭', notes: '廣泛採用瑞昱 HD Audio Codec (ALC32xx/ALC36xx)、2.5G/5G 乙太網、USB4/PD 擴充埠與顯示器控制晶片，並由台廠廣達／緯創／仁寶／鴻海代工。' },
-    { id: 'co_hpq', name: '惠普 (HP)', ticker: 'HPQ', market: 'US', primary: 'ind_odm', secondary: ['ind_ai_server'], fin: '美股全球前二商用與消費 PC／AI 筆電品牌大廠', notes: 'EliteBook／ProBook／ZBook 與 Pavilion 系列大量導入瑞昱音訊編解碼器、Wi-Fi 7 無線網卡、乙太網與 USB4/讀卡機晶片。' },
-    { id: 'co_aapl', name: '蘋果 (Apple)', ticker: 'AAPL', market: 'US', primary: 'ind_odm', secondary: ['ind_opto', 'ind_semi'], fin: '美股全球消費電子與 Mac／iPhone 生態龍頭', notes: 'Mac 與 Studio Display 週邊配件／Type-C 擴充生態廣泛相容並導入瑞昱 USB4／Type-C PD 與 USB 2.5G/5G 乙太網互聯晶片；整機由鴻海／和碩／廣達組裝。' },
-    { id: 'co_msft', name: '微軟 (Microsoft)', ticker: 'MSFT', market: 'US', primary: 'ind_odm', secondary: ['ind_ai_server', 'ind_fin_consumer'], fin: '美股雲端 Azure、Surface AI PC 與 Xbox 遊戲主機巨頭', notes: 'Surface 筆電採用瑞昱音訊／AI 攝影機與 USB4 擴充控制晶片，Xbox Series X 採用瑞昱 Gigabit 乙太網晶片 (RTL8111HM)，AI 伺服器由廣達／緯穎供應。' },
-    { id: 'co_logi', name: '羅技 (Logitech)', ticker: 'LOGI', market: 'US', primary: 'ind_odm', secondary: ['ind_ai_server'], fin: '美股全球視訊會議攝影機、電競耳麥與 PC 週邊領導品牌', notes: '導入瑞昱高階 USB 攝影機影像 ISP、USB／藍牙 LE 音訊與 USB Hub 智慧互聯晶片。' },
+    // US Stock PC / Device / Peripheral Brands (Pure English names)
+    { id: 'co_dell', name: 'Dell', ticker: 'DELL', market: 'US', primary: 'ind_odm', secondary: ['ind_ai_server'], fin: '美股全球商用 PC、UltraSharp 顯示器與企業 AI 伺服器龍頭', notes: '廣泛採用瑞昱 HD Audio Codec (ALC32xx/ALC36xx)、2.5G/5G 乙太網、USB4/PD 擴充埠與顯示器控制晶片，並由台廠廣達／緯創／仁寶／鴻海代工。' },
+    { id: 'co_hpq', name: 'HP', ticker: 'HPQ', market: 'US', primary: 'ind_odm', secondary: ['ind_ai_server'], fin: '美股全球前二商用與消費 PC／AI 筆電品牌大廠', notes: 'EliteBook／ProBook／ZBook 與 Pavilion 系列大量導入瑞昱音訊編解碼器、Wi-Fi 7 無線網卡、乙太網與 USB4/讀卡機晶片。' },
+    { id: 'co_aapl', name: 'Apple', ticker: 'AAPL', market: 'US', primary: 'ind_odm', secondary: ['ind_opto', 'ind_semi'], fin: '美股全球消費電子與 Mac／iPhone 生態龍頭', notes: 'Mac 與 Studio Display 週邊配件／Type-C 擴充生態廣泛相容並導入瑞昱 USB4／Type-C PD 與 USB 2.5G/5G 乙太網互聯晶片；整機由鴻海／和碩／廣達組裝。' },
+    { id: 'co_msft', name: 'Microsoft', ticker: 'MSFT', market: 'US', primary: 'ind_odm', secondary: ['ind_ai_server', 'ind_fin_consumer', 'ind_cybersecurity'], fin: '美股雲端 Azure、Surface AI PC 與企業資安平台巨頭', notes: 'Surface 筆電採用瑞昱音訊／AI 攝影機與 USB4 擴充控制晶片，Xbox Series X 採用瑞昱 Gigabit 乙太網晶片 (RTL8111HM)，AI 伺服器由廣達／緯穎供應。' },
+    { id: 'co_logi', name: 'Logitech', ticker: 'LOGI', market: 'US', primary: 'ind_odm', secondary: ['ind_ai_server'], fin: '美股全球視訊會議攝影機、電競耳麥與 PC 週邊領導品牌', notes: '導入瑞昱高階 USB 攝影機影像 ISP、USB／藍牙 LE 音訊與 USB Hub 智慧互聯晶片。' },
 
-    // --- Networking & Optical Communications ---
-    { id: 'co_accton', name: '智邦', ticker: '2345.TW', primary: 'ind_networking', secondary: ['ind_ai_server'], fin: '800G 高速 AI 交換器與 AI 加速卡龍頭，均額逾 100 億（精選標的）', notes: '整合 Broadcom Tomahawk 5/6、金像電 800G 板、光聖光連接與晶技振盪器。' },
-    { id: 'co_ezconn', name: '光聖', ticker: '6442.TW', primary: 'ind_networking', secondary: ['ind_ai_server'], fin: '美系資料中心高芯數光被動元件龍頭，毛利率逾 50%（精選標的）', notes: '800G 升級至 1.6T 帶動高密度光纖跳接線與光被動模組倍增。' },
-    { id: 'co_landmark', name: '聯亞', ticker: '3081.TW', primary: 'ind_networking', secondary: ['ind_ai_server'], health: 'warning', reason: '範例情境：高功率 CW 雷射磊晶良率爬坡與產能瓶頸，部分客戶評估分流備援', fin: '矽光 CW Laser 磊晶片核心廠，觀察高功率良率與產能利用率', notes: '預設為風險預警 (Warning) 並含一條斷鏈範例線，示範真實風險與 What-if 模擬疊加。' },
-    { id: 'co_wnc', name: '啟碁', ticker: '6285.TW', primary: 'ind_networking', secondary: ['ind_auto', 'ind_fin_consumer'], fin: '緯創集團網通大廠，掌握低軌衛星路由器、5G FWA、Wi-Fi 7 與車聯網', notes: '整合瑞昱 Wi-Fi 7、穩懋 PA 與華通低軌衛星板，供應歐美與台灣電信商。' },
-    { id: 'co_sercomm', name: '中磊', ticker: '5388.TW', primary: 'ind_networking', secondary: ['ind_fin_consumer'], fin: '電信寬頻設備大廠，主力 10G PON、5G FWA 與 Wi-Fi 7 閘道器', notes: '與啟碁在電信 Wi-Fi 7 / 5G FWA 網通設備環節互為同規格替代廠。' },
-    // US Stock Networking Brands (supplied by Realtek & Taiwan Networking ODMs)
-    { id: 'co_csco', name: '思科 (Cisco)', ticker: 'CSCO', market: 'US', primary: 'ind_networking', secondary: ['ind_ai_server'], fin: '美股全球企業網通、園區交換器與資料中心網路設備霸主', notes: '企業園區多速率交換器、Wi-Fi 7 基地台與高速光電互聯串接瑞昱 Multi-G PHY／交換晶片，並委由智邦、啟碁、中磊等台廠製造。' },
-    { id: 'co_hpe', name: '慧與 (HPE)', ticker: 'HPE', market: 'US', primary: 'ind_networking', secondary: ['ind_ai_server'], fin: '美股企業伺服器與 Aruba 園區無線／有線網路大廠', notes: '旗下 Aruba Instant On 園區交換器與企業 Wi-Fi 7 產品採用瑞昱網管交換與 Multi-G 乙太網晶片，並與台廠智邦、啟碁深度合作。' },
-    { id: 'co_ui', name: '優比快 (Ubiquiti)', ticker: 'UI', market: 'US', primary: 'ind_networking', secondary: ['ind_networking'], fin: '美股高毛利 UniFi 企業與商用 Wi-Fi／PoE 網管交換器品牌', notes: 'UniFi 與 NanoSwitch 產品線廣泛採用瑞昱 RTL83xx／RTL93xx 網管交換晶片與 2.5G/10G Multi-G PHY。' },
-    { id: 'co_ntgr', name: '網件 (NETGEAR)', ticker: 'NTGR', market: 'US', primary: 'ind_networking', secondary: ['ind_networking'], fin: '美股 Nighthawk 消費／商用 Wi-Fi 7 路由器與多速率交換器品牌', notes: 'Wi-Fi 7 路由器、高速 USB 無線網卡與 Multi-G 交換器導入瑞昱無線與乙太網晶片，並由中磊／啟碁等網通廠協力製造。' },
+    // --- Networking & Optical: Sub 1 (AI DC Switches & Optical — explicitly separated from CPE!) ---
+    { id: 'co_accton', name: '智邦', ticker: '2345.TW', primary: 'ind_dc_optical', secondary: ['ind_ai_server'], fin: '800G/1.6T AI 資料中心白牌交換器與 AI 加速卡龍頭（排除混談：非傳統電信／企業 CPE），均額逾 100 億（精選標的）', notes: '核心定位為雲端 AI 資料中心 800G/1.6T 白牌交換器，不歸類於傳統電信／企業 CPE；整合 Broadcom Tomahawk 5/6、金像電 800G 板、光聖光連接與晶技振盪器。' },
+    { id: 'co_ezconn', name: '光聖', ticker: '6442.TW', primary: 'ind_dc_optical', secondary: ['ind_ai_server'], fin: '美系資料中心高芯數光被動元件龍頭，毛利率逾 50%（精選標的）', notes: '800G 升級至 1.6T 帶動高密度光纖跳接線與光被動模組倍增。' },
+    { id: 'co_landmark', name: '聯亞', ticker: '3081.TW', primary: 'ind_dc_optical', secondary: ['ind_ai_server'], health: 'warning', reason: '範例情境：高功率 CW 雷射磊晶良率爬坡與產能瓶頸，部分客戶評估分流備援', fin: '矽光 CW Laser 與高速光纖 PON 雷射磊晶片核心廠，觀察高功率良率與產能利用率', notes: 'PQC 關聯度 ★★☆☆☆（光纖提速帶動雷射磊晶用量）；預設為風險預警 (Warning) 並含一條斷鏈範例線，示範真實風險與 What-if 模擬疊加。' },
+
+    // --- Networking & Optical: Sub 2 (Enterprise Wi-Fi AP / Switches & Telecom CPE) ---
+    { id: 'co_wnc', name: '啟碁', ticker: '6285.TW', primary: 'ind_cpe_wifi', secondary: ['ind_auto', 'ind_fin_consumer', 'ind_cybersecurity'], fin: '緯創集團網通大廠；跨足 PQC ② 企業 Wi-Fi 7/8 AP 與交換器 (★★★☆☆)＋③ 電信 5G FWA／低軌衛星 CPE (★★☆☆☆)', notes: '雙軌產品線：② 企業 AP／交換器隨 Wi-Fi 5/6 到期換機導入 GCMP-256 (AES-256)，PQC 為催化劑；③ 電信寬頻 CPE 主引擎為歐美電信商提速標案與低軌衛星。' },
+    { id: 'co_sercomm', name: '中磊', ticker: '5388.TW', primary: 'ind_cpe_wifi', secondary: ['ind_fin_consumer', 'ind_cybersecurity'], fin: '電信寬頻與企業網通大廠；跨足 PQC ② 企業 Wi-Fi 7 AP／交換器 (★★★☆☆)＋③ 10G XGS-PON／50G-PON／5G FWA CPE (★★☆☆☆)', notes: '2026–2027 真營收主力為歐美電信商 10G XGS-PON、5G FWA 與企業 Wi-Fi 7 換機；2027–2030 長線題材銜接 Wi-Fi 8、50G-PON 與 CNSA 2.0。' },
+    // US Stock Networking Brands (Pure English names)
+    { id: 'co_csco', name: 'Cisco', ticker: 'CSCO', market: 'US', primary: 'ind_cpe_wifi', secondary: ['ind_cybersecurity', 'ind_ai_server'], fin: '美股全球企業網通、園區交換器、Wi-Fi 7 與 Secure Firewall 霸主', notes: '企業園區多速率交換器、Wi-Fi 7 基地台與防火牆串接瑞昱／Qualcomm／Marvell 晶片，並委由智邦、啟碁、中磊、神準、立端等台廠製造。' },
+    { id: 'co_hpe', name: 'HPE', ticker: 'HPE', market: 'US', primary: 'ind_cpe_wifi', secondary: ['ind_ai_server', 'ind_cybersecurity'], fin: '美股企業伺服器與 Aruba／Juniper 企業無線 Wi-Fi 7／園區交換器大廠', notes: '旗下 Aruba 企業 Wi-Fi 7 AP 與園區交換器採用瑞昱／Qualcomm 晶片，並與台廠啟碁、明泰、智邦深度合作。' },
+    { id: 'co_ui', name: 'Ubiquiti', ticker: 'UI', market: 'US', primary: 'ind_cpe_wifi', secondary: ['ind_networking'], fin: '美股高毛利 UniFi 企業與商用 Wi-Fi 7 AP／PoE 網管交換器品牌', notes: 'UniFi 與 NanoSwitch 產品線廣泛採用瑞昱 RTL83xx／RTL93xx 網管交換晶片與 2.5G/10G Multi-G PHY。' },
+    { id: 'co_ntgr', name: 'NETGEAR', ticker: 'NTGR', market: 'US', primary: 'ind_cpe_wifi', secondary: ['ind_networking'], fin: '美股 Nighthawk／Orbi 商用與家用 Wi-Fi 7 路由器及多速率交換器品牌', notes: 'Wi-Fi 7 路由器與 Multi-G 交換器導入瑞昱／Qualcomm／聯發科晶片，並由中磊／啟碁／智易等台廠協力製造。' },
 
     // --- Optoelectronics, Lenses & Panels ---
     { id: 'co_largan', name: '大立光', ticker: '3008.TW', primary: 'ind_lens', secondary: ['ind_opto', 'ind_robotics'], fin: '全球旗艦手機塑膠光學鏡頭與潛望式鏡頭技術龍頭，毛利率逾 50%', notes: '掌握高階手機鏡頭主導權，並布局機器人視覺鏡頭。' },
